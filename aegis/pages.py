@@ -298,10 +298,10 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <span class=library-count id=clipCount></span>
       <div class=library-tools>
         <label class=search>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
-        <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=test>Test clips</option></select>
+        <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button id=selectCollection hidden>Select for export</button>
-        <select id=clipSort aria-label="Sort clips"><option value=newest>Newest first</option><option value=largest>Largest first</option></select>
+        <select id=clipSort aria-label="Sort clips"><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
         <button id=openDeleted>Recently deleted</button>
       </div>
     </div>
@@ -313,6 +313,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     </div>
     <section id=batchJobs hidden aria-label="After-match exports"></section>
     <div class=grid id=clipGrid><div class=loading-msg>Loading clips…</div></div>
+    <button id=moreClips hidden style="margin-top:16px">Show more clips</button>
   </section>
 
   <section data-panel=logs hidden>
@@ -428,6 +429,10 @@ const ICONS={
 const ic=n=>`<svg class=ico viewBox="0 0 24 24">${ICONS[n]||''}</svg>`;
 const PLAY=`<div class=play><div class=pbtn>${ic('play')}</div></div>`;
 let library = [], activePage = 'clips', clipRequest = 0, fingerprint = '';
+let libraryRevision = '';
+const cardPageSize = 48;
+let visibleCards = cardPageSize;
+let lastView = '';
 const selectedForExport = new Set();
 let batchFingerprint = '';
 let batchRequest = 0;
@@ -589,13 +594,15 @@ $('#reviewStorage').onclick = () => {
 async function loadClips(force = false) {
   if (document.hidden || backgrounded) return;
   const seq = ++clipRequest;
-  const r = await api('/api/clips');
+  const r = await api('/api/clips?since=' + (force ? '' : libraryRevision));
   if (seq !== clipRequest) return;
   if (r.error) {
     if (!fingerprint) $('#clipGrid').textContent = r.error;
     if (force) toast(r.error);
     return;
   }
+  if (r.unchanged) return;
+  libraryRevision = r.revision;
   const version = JSON.stringify(r.clips);
   if (!force && version === fingerprint) return;
   library = r.clips;
@@ -624,17 +631,35 @@ function renderClips() {
     collections ? library.filter(c => c.collections?.includes(chooser.value)) : library;
   const clips = scope.filter(c => {
     const tags = Array.isArray(c.tags) ? c.tags : [];
-    return (exportsPage() || filter === 'all' || tags.includes('test')) &&
-      (!query || [c.title, c.map, c.match_mode, ...tags, ...(c.collections || [])].join(' ').toLowerCase().includes(query));
+    const included = exportsPage() || filter === 'all' ||
+      (filter === 'test' && tags.includes('test')) ||
+      (filter === 'multi' && c.kills >= 2) ||
+      (filter === 'ace' && c.kills >= 5) ||
+      (filter === 'missing' && c.missing) ||
+      (filter === 'manual' && (tags.includes('manual-replay') || c.title === 'Manual replay'));
+    return included &&
+      (!query || [c.title, c.map, c.match_mode, c.round ? 'round ' + c.round : '', c.kills + 'K', ...tags, ...(c.collections || [])].join(' ').toLowerCase().includes(query));
   });
   $('#selectCollection').disabled = !scope.some(c => !c.missing);
-  if (!matches && $('#clipSort').value === 'largest') {
+  const sort = $('#clipSort').value;
+  const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
+  if (view !== lastView) visibleCards = cardPageSize;
+  lastView = view;
+  if (!matches && sort === 'kills') clips.sort((a, b) => b.kills - a.kills);
+  if (!matches && sort === 'oldest') clips.reverse();
+  if (!matches && sort === 'largest') {
     clips.sort((a, b) => (b.size_bytes ?? -1) - (a.size_bytes ?? -1));
   }
   const combinedSize = clips.reduce((total, clip) => total + (clip.size_bytes || 0), 0);
   $('#clipCount').textContent = clips.length + (clips.length === 1 ? ' clip' : ' clips') +
     (combinedSize ? ' · ' + fileSize(combinedSize) : '');
   const g = $('#clipGrid');
+  const more = $('#moreClips');
+  function updateMore() {
+    more.hidden = matches || clips.length <= visibleCards;
+    if (!more.hidden) more.textContent = 'Show more clips (' + (clips.length - visibleCards) + ' remaining)';
+  }
+  updateMore();
   if (!clips.length) {
     const title = scope.length ? 'No matching clips' : collections ? 'No collections yet' : matches ? 'No match clips yet' :
       favorites ? 'No favorites yet' : 'Your clips will appear here';
@@ -648,9 +673,26 @@ function renderClips() {
         '<a href="/setup#capture-test">Test your recording setup</a>' : '') + '</div>';
     return;
   }
-  g.innerHTML = matches ? matchGroups(clips) : clips.map(clipCard).join('');
+  if (matches) {
+    more.onclick = null;
+    renderMatches(g, clips);
+    return;
+  }
+  g.innerHTML = clips.slice(0, visibleCards).map(clipCard).join('');
+  more.onclick = () => {
+    const next = clips.slice(visibleCards, visibleCards + cardPageSize);
+    const start = g.children.length;
+    g.insertAdjacentHTML('beforeend', next.map(clipCard).join(''));
+    for (let i = start; i < g.children.length; i++) bindCard(g.children[i]);
+    visibleCards += cardPageSize;
+    updateMore();
+    g.children[start]?.querySelector('[data-play]:enabled')?.focus({preventScroll:true});
+  };
   for (const card of $$('#clipGrid .card')) bindCard(card);
-  for (const button of $$('[data-merge-round]')) button.onclick = () => busy(button, 'Merging…', async () => {
+}
+
+function bindRoundMerge(button) {
+  button.onclick = () => busy(button, 'Merging…', async () => {
     const clipIds = [...button.closest('.match-round').querySelectorAll('.card:not([data-no-merge])')]
       .map(card => card.dataset.id);
     const result = await api('/api/merge-round', jsonPost({clip_ids:clipIds}), 180000);
@@ -661,36 +703,52 @@ function renderClips() {
   });
 }
 
-function matchGroups(clips) {
+function renderMatches(grid, clips) {
   const previous = new Map($$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
   const groups = new Map();
   for (const clip of clips) {
     if (!groups.has(clip.match_id)) groups.set(clip.match_id, []);
     groups.get(clip.match_id).push(clip);
   }
-  return [...groups.entries()].sort((a,b) => b[1][0].match_started - a[1][0].match_started)
+  grid.innerHTML = [...groups.entries()].sort((a,b) => b[1][0].match_started - a[1][0].match_started)
     .map(([id, clips], index) => {
       const first = clips[0];
-      const rounds = new Map();
-      for (const clip of clips) {
-        const round = clip.round || 0;
-        if (!rounds.has(round)) rounds.set(round, []);
-        rounds.get(round).push(clip);
-      }
       const date = new Date((first.match_started || first.created) * 1000).toLocaleString(undefined,
         {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
       const mode = first.match_mode ? first.match_mode.replaceAll('_', ' ') + ' · ' : '';
       const label = mode + date + ' · ' + clips.length + (clips.length === 1 ? ' clip' : ' clips');
       return '<details class=match-group data-match="' + escape(id) + '"' +
         ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary><strong>' + escape(first.map) +
-        '</strong><span>' + escape(label) + '</span></summary>' +
-        [...rounds.entries()].sort((a,b) => a[0] - b[0]).map(([round, entries]) =>
-          '<section class=match-round><h3>' + (round ? 'Round ' + round : 'Round unavailable') +
-          '</h3>' + (round && entries.filter(c => !c.missing && c.kills > 0 && !c.tags?.some(t =>
-            ['round-merge','manual-replay','trimmed'].includes(t)) && c.title !== 'Manual replay').length >= 2 ?
-            '<button data-merge-round>Merge round clips</button>' : '') +
-          '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>').join('') + '</details>';
+        '</strong><span>' + escape(label) + '</span></summary></details>';
     }).join('');
+  for (const group of grid.querySelectorAll('.match-group')) {
+    const expand = () => {
+      if (!group.open || group.querySelector('.match-round')) return;
+      const rounds = new Map();
+      for (const clip of groups.get(group.dataset.match)) {
+        const round = clip.round || 0;
+        if (!rounds.has(round)) rounds.set(round, []);
+        rounds.get(round).push(clip);
+      }
+      for (const [round, entries] of [...rounds].sort((a, b) => a[0] - b[0])) {
+        const count = entries.filter(canMergeClip).length;
+        const merge = round && count >= 2 ?
+          '<button data-merge-round>Merge round clips (' + count + ')</button>' : '';
+        group.insertAdjacentHTML('beforeend', '<section class=match-round><h3>' +
+          (round ? 'Round ' + round : 'Round unavailable') + '</h3>' + merge +
+          '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>');
+      }
+      for (const card of group.querySelectorAll('.card')) bindCard(card);
+      for (const button of group.querySelectorAll('[data-merge-round]')) bindRoundMerge(button);
+    };
+    group.ontoggle = expand;
+    expand();
+  }
+}
+
+function canMergeClip(c) {
+  return !c.missing && c.kills > 0 && c.title !== 'Manual replay' &&
+    !c.tags?.some(t => ['round-merge','manual-replay','trimmed'].includes(t));
 }
 
 function clipCard(c) {
@@ -699,8 +757,7 @@ function clipCard(c) {
     const statuses = Object.entries(c.uploads || {}).filter(([name]) => name !== 'gallery');
     const targets = statuses.map(([name, status]) =>
       '<span class="tg ' + (status === 'ok' ? 'ok' : 'err') + '" title="' + escape(status) + '">' + escape(name) + '</span>').join('');
-    return '<article class=card data-id="' + id + '"' + (c.missing || !c.kills || c.title === 'Manual replay' ||
-      c.tags?.some(t => ['round-merge','manual-replay','trimmed'].includes(t)) ? ' data-no-merge' : '') + '>' +
+    return '<article class=card data-id="' + id + '"' + (canMergeClip(c) ? '' : ' data-no-merge') + '>' +
       '<button class=thumb data-play aria-label="Play ' + title + '"' + (c.missing ? ' disabled' : '') + '>' +
       (c.missing ? '' : '<img src="' + clipMedia(c.id, 'thumb') + '" alt="" loading=lazy>') +
       (kill ? '<span class=badge>' + kill + '</span>' : '') +

@@ -14,6 +14,7 @@ import re
 import secrets
 import tempfile
 import threading
+import time
 from io import BytesIO
 from pathlib import Path
 from stat import S_ISREG
@@ -190,7 +191,14 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
     # ───────── clips ─────────
     @app.get("/api/clips")
     def api_clips():
-        return jsonify(clips=[_clip_json(c) for c in catalog.list()])
+        if "since" not in request.args:
+            return jsonify(clips=[_clip_json(c) for c in catalog.list()])
+        # Recheck external file changes every 30 seconds. Read the revision first
+        # so concurrent edits always trigger another refresh.
+        revision = f"{catalog.revision}-{int(time.monotonic() // 30)}"
+        if request.args["since"] == revision:
+            return jsonify(unchanged=True)
+        return jsonify(revision=revision, clips=[_clip_json(c) for c in catalog.list()])
 
     @app.post("/api/clips/<clip_id>")
     def api_update_clip(clip_id: str):

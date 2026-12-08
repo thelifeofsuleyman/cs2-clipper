@@ -66,6 +66,7 @@ class Clip:
 class Catalog:
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._revision = 0
         self._clips: dict[str, Clip] = {}
         self._load()
 
@@ -80,7 +81,13 @@ class Catalog:
         except Exception as e:
             log(f"clips.json unreadable ({e}); starting empty")
 
+    @property
+    def revision(self) -> int:
+        with self._lock:
+            return self._revision
+
     def _save_locked(self) -> None:
+        self._revision += 1
         data = [asdict(c) for c in self._clips.values()]
         paths.atomic_write_text(paths.catalog_file(), json.dumps(data, indent=2))
 

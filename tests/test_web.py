@@ -294,3 +294,29 @@ def test_test_clip_endpoint_graceful_without_ffmpeg(app_client, monkeypatch):
     monkeypatch.setattr("aegis.media.resolve_ffmpeg", lambda *a, **k: None)
     j = client.post("/api/test-clip").get_json()
     assert j["ok"] is False and "ffmpeg" in j["detail"].lower()
+
+
+def test_library_poll_tracks_edits_and_external_files(app_client, data_dir, monkeypatch):
+    from types import SimpleNamespace
+    from aegis.clips import Clip
+
+    client, _, catalog, _ = app_client
+    clock = SimpleNamespace(now=60)
+    monkeypatch.setattr("aegis.web.time", SimpleNamespace(monotonic=lambda: clock.now))
+    path = data_dir / "clip.mp4"
+    path.touch()
+    catalog.add(Clip(id="one", path=str(path), created=1))
+
+    def poll(revision=""):
+        return client.get("/api/clips", query_string={"since": revision}).get_json()
+
+    first = poll()
+    assert not first["clips"][0]["missing"]
+    assert poll(first["revision"]) == {"unchanged": True}
+    catalog.update("one", favorite=True)
+    updated = poll(first["revision"])
+    assert updated["clips"][0]["favorite"]
+    path.unlink()
+    clock.now += 30
+    assert poll(updated["revision"])["clips"][0]["missing"]
+    assert client.get("/api/clips").get_json()["clips"][0]["missing"]
