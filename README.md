@@ -24,6 +24,8 @@ settings, clip catalog, and recordings.
 3. Get a kill in a practice match. The clip appears in your library after
    the round ends in round-based modes. Use **Save replay** anytime the buffer is ready.
    In **Matches**, use **Merge round clips** to combine older automatic clips from the same round.
+   Compatible recordings keep their original video frames. RoundLatch adjusts the audio
+   and kill markers to the combined timeline and keeps the source clips.
 
 The **Check your first replay** card helps you connect CS2, assign and test a
 shortcut, and play back a clip to check its picture and sound. Open **Settings

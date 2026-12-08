@@ -501,7 +501,8 @@ async function loadStatus() {
     : s.capturing
     ? ['Replay buffer ready', s.gsi_connected
       ? (s.automatic_highlights === false ? 'Automatic highlights are off. You can still save replays.'
-         : 'CS2 is connected. Round highlights save automatically when the round ends.')
+         : s.round_highlights ? 'Your kills save together when the round ends.'
+         : 'Highlights save automatically after a gap between kills.')
       : 'You can save replays now. Automatic highlights will start once CS2 sends game updates.']
     : states[rec.state] || states.idle;
   if ($('#captureTitle').textContent !== status[0]) $('#captureTitle').textContent = status[0];

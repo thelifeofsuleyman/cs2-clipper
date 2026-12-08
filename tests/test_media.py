@@ -31,3 +31,30 @@ def test_montage_accepts_video_only_input(tmp_path, use_audio):
     duration, audio = media.stream_info(ffmpeg, montage)
     assert duration > 0.3
     assert audio is use_audio
+
+
+def test_round_copy_preserves_video_and_audio_and_rejects_mixed_inputs(tmp_path):
+    bundled = Path(__file__).resolve().parents[1] / "packaging" / "vendor" / "ffmpeg.exe"
+    ffmpeg = shutil.which("ffmpeg") or (str(bundled) if bundled.is_file() else None)
+    if not ffmpeg or not media._resolve_ffprobe(ffmpeg):
+        pytest.skip("FFmpeg and FFprobe required")
+    first = tmp_path / "player's first.mp4"
+    second = tmp_path / "second.mp4"
+    silent = tmp_path / "silent.mp4"
+    output = tmp_path / "round.mp4"
+    for path, color in [(first, "red"), (second, "blue"), (silent, "black")]:
+        audio = [] if path == silent else ["-f", "lavfi", "-i", "sine=duration=1", "-c:a", "aac"]
+        subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", f"color={color}:s=160x90:d=1",
+                        *audio, "-c:v", "libx264", str(path)], check=True, timeout=15)
+    assert media.copy_round_clips(ffmpeg, [first, silent], output) is None
+    assert not output.exists()
+    assert media.copy_round_clips(ffmpeg, [first, second], output) == pytest.approx([1, 1], abs=.05)
+    duration, audio = media.stream_info(ffmpeg, output)
+    assert audio and duration == pytest.approx(2, abs=.1)
+
+    def frame_hashes(path):
+        result = subprocess.run([ffmpeg, "-v", "error", "-i", str(path), "-map", "0:v",
+                                 "-f", "framemd5", "-"], capture_output=True, text=True, check=True, timeout=15)
+        return [line.split(",")[-1] for line in result.stdout.splitlines() if not line.startswith("#")]
+
+    assert frame_hashes(output) == frame_hashes(first) + frame_hashes(second)

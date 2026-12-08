@@ -217,7 +217,8 @@ def test_merge_round_clips_keeps_originals_and_sums_kills(cfg, data_dir, monkeyp
         source.write_bytes(b"source")
         sources.append(source)
         engine.catalog.add(Clip(id=str(i), path=str(source), created=i, kills=kills,
-                                match_id="match", round_n=4, map_name="de_dust2"))
+                                match_id="match", round_n=4, map_name="de_dust2",
+                                kill_markers=[{"time": 0.75, "kills": kills}]))
 
     def build(_ffmpeg, clips, output, **_options):
         assert clips == sources
@@ -226,10 +227,13 @@ def test_merge_round_clips_keeps_originals_and_sums_kills(cfg, data_dir, monkeyp
 
     monkeypatch.setattr("aegis.engine.media.resolve_ffmpeg", lambda _: "ffmpeg")
     monkeypatch.setattr("aegis.engine.media.quality_encode_args", lambda *_: [])
+    monkeypatch.setattr("aegis.engine.media.copy_round_clips", lambda *_: None)
+    monkeypatch.setattr("aegis.engine.media.probe_duration", lambda *_: 2.25)
     monkeypatch.setattr("aegis.engine.media.build_montage", build)
     monkeypatch.setattr("aegis.engine.media.make_thumbnail", lambda *_: None)
     clip = engine.merge_round_clips(["1", "0"])
 
     assert (clip.kills, clip.round_n, clip.match_id) == (3, 4, "match")
+    assert clip.kill_markers == [{"time": 0.75, "kills": 1}, {"time": 3.0, "kills": 2}]
     assert Path(clip.path).read_bytes() == b"merged"
     assert all(source.read_bytes() == b"source" for source in sources)

@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -103,9 +104,13 @@ def stream_info(ffmpeg: str, video: Path) -> tuple[float, bool]:
     return duration, bool(audio_tracks)
 
 
-def _stream_details(ffmpeg: str, video: Path) -> tuple[float, int]:
+def _resolve_ffprobe(ffmpeg: str) -> str | None:
     ffprobe = Path(ffmpeg).with_name("ffprobe" + (".exe" if sys.platform == "win32" else ""))
-    probe = str(ffprobe) if ffprobe.is_file() else shutil.which("ffprobe")
+    return str(ffprobe) if ffprobe.is_file() else shutil.which("ffprobe")
+
+
+def _stream_details(ffmpeg: str, video: Path) -> tuple[float, int]:
+    probe = _resolve_ffprobe(ffmpeg)
     try:
         if probe:
             r = _run([probe, "-v", "error", "-print_format", "json",
@@ -320,6 +325,83 @@ def reencode_to_fit(ffmpeg: str | None, video: Path, out: Path, max_bytes: int, 
             log(f"Could not encode a share copy: {exc}")
             return False
     return False
+
+
+def _copy_info(probe: str, video: Path) -> tuple[list[dict], float, int] | None:
+    fields = ("codec_name,profile,level,width,height,pix_fmt,sample_aspect_ratio,"
+              "color_range,color_space,color_transfer,color_primaries,time_base,"
+              "sample_rate,channels,channel_layout,extradata_hash,nb_frames")
+    result = _run([probe, "-v", "error", "-of", "json", "-show_data_hash", "sha256",
+                   "-show_entries", f"stream={fields}:format=duration", str(video)], timeout=8)
+    if result.returncode:
+        return None
+    info = json.loads(result.stdout)
+    streams = info["streams"]
+    if [s.get("codec_name") for s in streams] not in (["h264"], ["h264", "aac"]):
+        return None
+    if any(not s.get("extradata_hash") or s.get("side_data_list") for s in streams):
+        return None
+    frames = int(streams[0]["nb_frames"])
+    for stream in streams:
+        stream.pop("nb_frames", None)
+    duration = float(info["format"]["duration"])
+    return (streams, duration, frames) if duration > 0 and frames > 0 else None
+
+
+def copy_round_clips(ffmpeg: str, clips: list[Path], output: Path) -> list[float] | None:
+    """Join compatible recordings without encoding video. Return source lengths for markers."""
+    probe = _resolve_ffprobe(ffmpeg)
+    if not probe or not clips:
+        return None
+    try:
+        streams = None
+        durations = []
+        frames = 0
+        lines = []
+        for clip in clips:
+            name = clip.resolve().as_posix()
+            if clip.suffix.lower() != ".mp4" or "\n" in name or "\r" in name:
+                return None
+            info = _copy_info(probe, clip)
+            if not info or (streams is not None and info[0] != streams):
+                return None
+            streams, duration, count = info
+            durations.append(duration)
+            frames += count
+            lines.append("file '" + name.replace("'", "'\\''") + "'\n")
+
+        with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+            manifest = Path(folder) / "inputs.txt"
+            manifest.write_text("".join(lines), encoding="utf-8")
+            merged = Path(folder) / "merged.mp4"
+            args = [ffmpeg, "-v", "error", "-xerror", "-protocol_whitelist", "file",
+                    "-f", "concat", "-safe", "0", "-i", str(manifest)]
+            if len(streams) == 2:
+                # Decode each AAC track separately to honor encoder priming at every
+                # cut. Pad short tracks so later audio stays aligned with the video.
+                filters = []
+                for index, (clip, duration) in enumerate(zip(clips, durations), 1):
+                    args.extend(["-i", str(clip)])
+                    filters.append(f"[{index}:a]asetpts=PTS-STARTPTS,apad,atrim=duration={duration}[a{index}]")
+                tracks = "".join(f"[a{i}]" for i in range(1, len(clips) + 1))
+                filters.append(f"{tracks}concat=n={len(clips)}:v=0:a=1[audio]")
+                args.extend(["-filter_complex", ";".join(filters), "-map", "0:v:0", "-map", "[audio]",
+                             "-c:a", "aac", "-b:a", "192k"])
+            else:
+                args.extend(["-map", "0:v:0"])
+            result = _run([*args, "-c:v", "copy", "-movflags", "+faststart", str(merged)],
+                          timeout=120, background=True)
+            if result.returncode:
+                return None
+            saved = _copy_info(probe, merged)
+            if (not saved or len(saved[0]) != len(streams) or saved[2] != frames
+                    or abs(saved[1] - sum(durations)) > 0.15):
+                return None
+            merged.replace(output)
+            return durations
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        log(f"Round stream copy unavailable, using video encoder: {exc}")
+        return None
 
 
 def build_montage(

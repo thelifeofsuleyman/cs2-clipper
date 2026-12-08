@@ -323,6 +323,7 @@ class Engine:
             pending = self._state["pending_kills"]
             last_gsi = self._last_gsi
             mode = self._last_mode
+            round_highlights = mode in ROUND_MODES and self._state["round_n"] > 0
             highlight_notice = self._highlight_notice
         rec = self.recorder.status()
         return {
@@ -331,6 +332,7 @@ class Engine:
             "replay_available": rec.get("replay_available", rec.get("capturing", False)),
             "pending_kills": pending,
             "automatic_highlights": self._mode_allows_highlights(mode),
+            "round_highlights": round_highlights,
             "replay_hotkey": self.replay_hotkey_state,
             "replay_receipt": self.replay_receipt,
             "highlight_notice": highlight_notice,
@@ -817,14 +819,28 @@ class Engine:
         self._check_clip_budget()
         output = self.clips_dir() / f"round_{first.round_n}_{uuid.uuid4().hex[:10]}.mp4"
         try:
-            if not media.build_montage(ffmpeg, [Path(clip.path) for clip in clips], output,
-                                       encode_args=media.quality_encode_args(ffmpeg, self.cfg)):
-                return None
+            sources = [Path(clip.path) for clip in clips]
+            durations = media.copy_round_clips(ffmpeg, sources, output)
+            if durations is None:
+                if not media.build_montage(ffmpeg, sources, output,
+                                           encode_args=media.quality_encode_args(ffmpeg, self.cfg)):
+                    return None
+                durations = []
+                if any(clip.kill_markers for clip in clips):
+                    durations = [media.probe_duration(ffmpeg, source) for source in sources]
+            markers = []
+            offset = 0.0
+            for clip, duration in zip(clips, durations):
+                if duration <= 0:
+                    break
+                markers.extend({**marker, "time": round(offset + marker["time"], 3)}
+                               for marker in clip.kill_markers if 0 <= marker["time"] < duration)
+                offset += duration
             kills = sum(clip.kills for clip in clips)
             return self._catalog_clip(output, kills, first.map_name, first.round_n, first.side,
                                       title=f"Round {first.round_n} highlights · {kills}K", tags=["round-merge"],
                                       metadata={"match_id": first.match_id, "match_mode": first.match_mode,
-                                                "match_started": first.match_started})
+                                                "match_started": first.match_started, "kill_markers": markers})
         finally:
             if output.exists() and not any(clip.path == str(output) for clip in self.catalog.list()):
                 output.unlink(missing_ok=True)
