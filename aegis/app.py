@@ -18,8 +18,10 @@ Flags:
 """
 from __future__ import annotations
 
+import socket
 import sys
 import threading
+import time
 import webbrowser
 
 from . import APP_NAME, config, paths
@@ -374,23 +376,79 @@ def _startup_cleanup() -> None:
         pass
 
 
+def _claim_library(handle) -> bool:
+    """Keep one writer per library. The OS releases the lock even after a crash."""
+    handle.seek(0)
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, PermissionError):
+        return False
+    handle.seek(0)
+    handle.truncate()
+    return True
+
+
+def _open_running_dashboard(handle, headless: bool) -> int:
+    # A simultaneous launch may still be preparing its server.
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        handle.seek(1)
+        raw = handle.read(6)
+        if raw.isdigit() and 0 < int(raw) <= 65535 and _existing_instance(int(raw)):
+            if not headless:
+                webbrowser.open(f"http://127.0.0.1:{int(raw)}/")
+            return 0
+        time.sleep(.1)
+    log("Another RoundLatch process owns this library, but its dashboard is unavailable.")
+    return 1
+
+
+def _port_error(port: int, headless: bool, error: BaseException) -> int:
+    message = f"{APP_NAME} could not open its local dashboard on port {port}. Close the conflicting app and try again."
+    log(f"{message} ({error})")
+    if not headless and sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, message, APP_NAME, 0x10)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     headless = "--headless" in argv or "--no-tray" in argv
 
-    cfg = config.load()
-    port = int(cfg.get("engine.gsi_port"))
-    if "--port" in argv:
-        port = int(argv[argv.index("--port") + 1])
-        cfg.set("engine.gsi_port", port)
+    with (paths.data_root() / "dashboard.lock").open("a+b", buffering=0) as handle:
+        if not _claim_library(handle):
+            return _open_running_dashboard(handle, headless)
+        # First-run configuration also writes to the shared library.
+        cfg = config.load()
+        port = int(cfg.get("engine.gsi_port"))
+        if "--port" in argv:
+            port = int(argv[argv.index("--port") + 1])
+            cfg.set("engine.gsi_port", port)
+        # Windows blocks reads of the locked byte. Store the port after it.
+        handle.write(f" {port}".encode("ascii"))
+        return _run_app(cfg, port, headless, "--port" in argv)
 
-    # If an instance is already serving on this port, just open it and exit so a
-    # double-launch doesn't crash trying to bind a busy port.
-    if _existing_instance(port):
-        log("RoundLatch is already running — opening the dashboard.")
-        if not headless:
-            webbrowser.open(f"http://127.0.0.1:{port}/")
-        return 0
+
+def _run_app(cfg, port: int, headless: bool, custom_port: bool) -> int:
+    # Older versions have no library lock. Only probe HTTP when the port is busy,
+    # avoiding the Windows connection-refused timeout on every normal launch.
+    try:
+        with socket.socket() as probe:
+            if sys.platform != "win32":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind(("127.0.0.1", port))
+    except OSError as error:
+        if _existing_instance(port):
+            if not headless:
+                webbrowser.open(f"http://127.0.0.1:{port}/")
+            return 0
+        return _port_error(port, headless, error)
 
     # Reclaim disk left by previous crashes/updates BEFORE building the recorder
     # (which creates a fresh buffer dir of its own).
@@ -403,12 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         serve = _make_server(app, port)
     except (OSError, SystemExit) as e:
-        message = f"{APP_NAME} could not open its local dashboard on port {port}. Close the conflicting app and try again."
-        log(f"{message} ({e})")
-        if not headless and sys.platform == "win32":
-            import ctypes
-            ctypes.windll.user32.MessageBoxW(None, message, APP_NAME, 0x10)
-        return 1
+        return _port_error(port, headless, e)
     _banner(cfg, port)
     threading.Thread(target=serve, daemon=True).start()
     from .hotkeys import ReplayHotkey
@@ -423,7 +476,7 @@ def main(argv: list[str] | None = None) -> int:
         engine.start_recording()
         # Upgraded installs may have skipped integration during earlier setup.
         # Only touch the Aegis-owned file in the detected or saved Steam folder.
-        if "--port" not in argv:
+        if not custom_port:
             dest = _find_gsi_dir(cfg)
             if dest:
                 try:

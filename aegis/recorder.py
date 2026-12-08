@@ -23,6 +23,7 @@ Design notes:
 from __future__ import annotations
 
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,7 @@ import threading
 import time
 import uuid
 from abc import ABC, abstractmethod
+from functools import lru_cache
 from pathlib import Path
 
 from . import media, paths
@@ -313,6 +315,7 @@ class BuiltinRecorder(Recorder):
         self._stderr = None
         self._last_segment_at = 0.0
         self._last_segment_write = 0
+        self._next_segment_check = 0.0
         self._speaker: SpeakerBuffer | ProcessAudioBuffer | None = None
         self._capture_window: int | None = None
         self._playback_device: PlaybackDevice | None = None
@@ -464,10 +467,15 @@ class BuiltinRecorder(Recorder):
         self._detail = ""
 
     def _check_segment_progress(self, segment_time: int) -> str:
+        now = time.monotonic()
+        # Window focus needs frequent checks. Once ready, check disk progress
+        # at most once per second, independently of the focus polling rate.
+        if self._stage == "ready" and now < self._next_segment_check:
+            return ""
+        self._next_segment_check = now + 1.0
         files = self._segment_entries()
         writes = sorted(mtime for _, mtime in files)
         newest_write = writes[-2] if len(writes) > 1 else 0
-        now = time.monotonic()
         if newest_write != self._last_segment_write:
             self._last_segment_write = newest_write
             self._last_segment_at = now
@@ -484,13 +492,21 @@ class BuiltinRecorder(Recorder):
 
     def _segment_entries(self) -> list[tuple[Path, int]]:
         entries = []
-        for segment in self._bdir.glob("seg_*.ts"):
-            try:
-                stat = segment.stat()
-                if stat.st_size:
-                    entries.append((segment, stat.st_mtime_ns))
-            except FileNotFoundError:
-                continue
+        # Windows supplies size and write time in the directory enumeration.
+        # Reuse that metadata instead of reopening every segment for stat().
+        try:
+            with os.scandir(self._bdir) as files:
+                for segment in files:
+                    if not segment.name.startswith("seg_") or not segment.name.endswith(".ts"):
+                        continue
+                    try:
+                        stat = segment.stat(follow_symlinks=False)
+                        if stat.st_size and segment.is_file(follow_symlinks=False):
+                            entries.append((Path(segment.path), stat.st_mtime_ns))
+                    except FileNotFoundError:
+                        continue
+        except FileNotFoundError:
+            pass
         return entries
 
     def _spawn(self, ffmpeg: str, method: str, encoder: str, seg_time: int,
@@ -522,6 +538,7 @@ class BuiltinRecorder(Recorder):
         self._fps = fps
         self._stage = "starting"
         self._last_segment_write = 0
+        self._next_segment_check = 0.0
         track = self._health is not None and self._health.enabled
         self._capture_started = time.monotonic() if track else None
         if self._capture_started is not None:
@@ -828,11 +845,19 @@ class ObsRecorder(Recorder):
 # ───────── shared utilities ─────────
 def _encoders_text(ffmpeg: str) -> str:
     try:
-        r = subprocess.run([ffmpeg, "-hide_banner", "-encoders"],
-                          capture_output=True, text=True, timeout=5, creationflags=_NO_WINDOW)
-        return r.stdout or ""
-    except Exception:
+        executable = shutil.which(ffmpeg) or ffmpeg
+        stat = Path(executable).stat()
+        return _probe_encoders(executable, stat.st_mtime_ns, stat.st_size)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         return ""
+
+
+@lru_cache(maxsize=4)
+def _probe_encoders(executable: str, modified_ns: int, size: int) -> str:
+    # Replacing FFmpeg changes the cache key. Failed probes remain retryable.
+    result = subprocess.run([executable, "-hide_banner", "-encoders"], check=True,
+                            capture_output=True, text=True, timeout=5, creationflags=_NO_WINDOW)
+    return result.stdout or ""
 
 
 def _process_running(name: str) -> bool:

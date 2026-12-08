@@ -190,3 +190,23 @@ def test_resolve_ffmpeg_finds_bundled_in_meipass(tmp_path, monkeypatch):
     bundled.write_bytes(b"x")
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
     assert media.resolve_ffmpeg() == str(bundled)
+
+
+def test_second_launch_finds_owner_without_cleaning_active_buffer(data_dir, monkeypatch):
+    from aegis import app
+
+    lock = data_dir / "dashboard.lock"
+    opened = []
+    monkeypatch.setattr(app, "_existing_instance", lambda port: port == 59422)
+    monkeypatch.setattr(app.webbrowser, "open", opened.append)
+    with lock.open("a+b", buffering=0) as owner:
+        assert app._claim_library(owner)
+        owner.write(b" 59422")
+        segment = paths.buffer_dir() / "rec_live" / "seg_001.ts"
+        segment.parent.mkdir()
+        segment.write_bytes(b"recording")
+        assert app.main(["--port", "59423"]) == 0
+        assert opened == ["http://127.0.0.1:59422/"]
+        assert segment.read_bytes() == b"recording"
+    with lock.open("a+b", buffering=0) as restarted:
+        assert app._claim_library(restarted)

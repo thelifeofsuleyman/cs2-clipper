@@ -235,3 +235,23 @@ def test_slow_encoder_launch_does_not_block_recorder_status(cfg, monkeypatch):
     query.join(2)
     assert terminated.is_set()
     assert rec._proc is None
+
+
+def test_encoder_probe_retries_failures_and_refreshes_replaced_binary(tmp_path, monkeypatch):
+    binary = tmp_path / "ffmpeg.exe"
+    binary.write_bytes(b"first")
+    calls = []
+
+    def probe(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise OSError("temporary failure")
+        return SimpleNamespace(stdout=binary.read_text())
+
+    monkeypatch.setattr(recorder.subprocess, "run", probe)
+    assert recorder._encoders_text(str(binary)) == ""
+    assert recorder._encoders_text(str(binary)) == "first"
+    assert recorder._encoders_text(str(binary)) == "first"
+    binary.write_bytes(b"replacement")
+    assert recorder._encoders_text(str(binary)) == "replacement"
+    assert len(calls) == 3
