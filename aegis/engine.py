@@ -595,20 +595,21 @@ class Engine:
 
     def _catalog_clip(self, path: Path, kills, map_name, round_n, side, *, title=None, tags=None,
                       metadata=None, limit: int | None = None) -> Clip:
-        cid = f"{int(path.stat().st_mtime)}_{uuid.uuid4().hex[:6]}"
+        stats = path.stat()
+        cid = f"{int(stats.st_mtime)}_{uuid.uuid4().hex[:6]}"
         ffmpeg = media.resolve_ffmpeg(self.cfg.get("ffmpeg_path", ""))
         thumb = media.make_thumbnail(ffmpeg, path, cid)
         clip = Clip(
             id=cid,
             path=str(path),
-            created=path.stat().st_mtime,
+            created=stats.st_mtime,
             kills=kills,
             map_name=map_name,
             round_n=round_n,
             side=side,
             title=title if title is not None else format_caption(kills, map_name, round_n, side),
             tags=tags if tags is not None else [],
-            size_mb=round(path.stat().st_size / (1024 * 1024), 1),
+            size_mb=round(stats.st_size / (1024 * 1024), 1),
             duration=round(media.probe_duration(ffmpeg, path), 1) if ffmpeg else 0.0,
             thumb=thumb.name if thumb else "",
             **(metadata or {}),

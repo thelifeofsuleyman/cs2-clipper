@@ -174,3 +174,12 @@ def test_download_counts_are_separate_from_opt_in_failure_and_save_metrics(app_c
     counts = client.get("/api/app-health").json["counts"]
     assert counts["capture_errors"] == counts["save_errors"] == counts["clips_saved"] == 1
     assert not any(isinstance(value, str) for value in counts.values())
+
+
+def test_storage_budget_counts_shared_clip_file_once(data_dir):
+    file = data_dir / "shared.mp4"
+    file.write_bytes(b"0123456789")
+    catalog = Catalog()
+    catalog.add(Clip(id="first", path=str(file), created=1), budget=10)
+    catalog.add(Clip(id="second", path=str(file), created=2), budget=10)
+    assert catalog.used_bytes() == 10

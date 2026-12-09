@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -93,8 +94,13 @@ class Catalog:
 
     def add(self, clip: Clip, budget: int = 0) -> None:
         with self._lock:
-            if budget and self._used_bytes_locked(exclude=clip.id) + Path(clip.path).stat().st_size > budget:
-                raise ClipBudgetFull()
+            if budget:
+                incoming = Path(clip.path)
+                size = incoming.stat().st_size
+                other_paths = {Path(c.path) for c in self._clips.values() if c.id != clip.id}
+                other_paths.discard(incoming)
+                if size + self._sum_file_sizes(other_paths) > budget:
+                    raise ClipBudgetFull()
             previous = self._clips.get(clip.id)
             self._clips[clip.id] = clip
             try:
@@ -193,23 +199,25 @@ class Catalog:
                 c.uploads[target] = status
                 self._save_locked()
 
-    def _used_bytes_locked(self, exclude: str = "") -> int:
+    @staticmethod
+    def _sum_file_sizes(files: Iterable[Path]) -> int:
         total = 0
-        seen = set()
-        for clip in self._clips.values():
-            path = Path(clip.path)
-            if clip.id == exclude or path in seen:
-                continue
-            seen.add(path)
+        for path in files:
             try:
                 total += path.stat().st_size
             except FileNotFoundError:
                 continue
         return total
 
+    def _used_bytes_locked(self) -> int:
+        return self._sum_file_sizes({Path(clip.path) for clip in self._clips.values()})
+
     def used_bytes(self) -> int:
+        # Filesystem reads can be slow on a removable drive. Only snapshot the
+        # paths under the lock so settings checks don't serialize catalog edits.
         with self._lock:
-            return self._used_bytes_locked()
+            files = {Path(clip.path) for clip in self._clips.values()}
+        return self._sum_file_sizes(files)
 
     def set_deleted(self, clip_id: str, deleted: bool) -> bool:
         with self._lock:
