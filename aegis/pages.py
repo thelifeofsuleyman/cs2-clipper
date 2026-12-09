@@ -1677,15 +1677,28 @@ finder.oninput = () => {
   }
   if (!results.childElementCount) results.textContent = 'No settings found. Try a shorter search.';
 };
-finder.onkeydown = event => {
-  const first = results.querySelector('button');
-  if (!first) return;
-  if (event.key === 'Enter') first.click();
-  else if (event.key === 'ArrowDown') {
+finder.closest('[role="search"]').addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape' && finder.value) {
     event.preventDefault();
-    first.focus();
+    finder.value = '';
+    results.replaceChildren();
+    finder.focus();
+    return;
   }
-};
+  const buttons = [...results.querySelectorAll('button')];
+  if (!buttons.length) return;
+  if (event.key === 'Enter' && event.target === finder) {
+    event.preventDefault();
+    buttons[0].click();
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const index = buttons.indexOf(event.target);
+    const next = event.key === 'ArrowDown' ? buttons[index + 1] :
+      index < 0 ? buttons.at(-1) : buttons[index - 1];
+    (next || finder).focus();
+  }
+});
 function showSettingsSection(section) {
   if (!panels.some(panel => panel.id === section)) section = firstRun ? 'connection' : 'recording';
   for (const panel of panels) panel.hidden = panel.id !== section;
