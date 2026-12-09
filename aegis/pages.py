@@ -476,8 +476,16 @@ function openTab(tab) {
 }
 for (const b of $$('.rail button[data-tab]')) b.onclick = () => openTab(b.dataset.tab);
 
+let statusRequestPending = false;
 async function loadStatus() {
-  const s = await api('/api/status');
+  if (statusRequestPending) return;
+  statusRequestPending = true;
+  let s;
+  try {
+    s = await api('/api/status', {}, 6000);
+  } finally {
+    statusRequestPending = false;
+  }
   shareTargets = (s.enabled_targets || []).some(name => name !== 'gallery');
   $('#sendClip').hidden = Boolean(shareWindow) || !shareTargets;
   const rec = s.recorder || {};
@@ -1091,11 +1099,23 @@ $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
   toast(r.error || (statuses.length ? statuses.map(([name, status]) => name + ' · ' + status).join(' | ') : 'No sharing destinations are enabled.'));
   await loadClips();
 });
+let logsRequestPending = false;
 async function loadLogs() {
-  const r = await api('/api/logs');
+  if (logsRequestPending) return;
+  logsRequestPending = true;
+  let r;
+  try {
+    r = await api('/api/logs', {}, 6000);
+  } finally {
+    logsRequestPending = false;
+  }
   const box = $('#logBox');
-  box.textContent = r.error || (r.lines || []).join('\\n') || 'No activity yet.';
-  box.scrollTop = box.scrollHeight;
+  const next = r.error || (r.lines || []).join('\\n') || 'No activity yet.';
+  if (box.textContent === next) return;
+  const follow = box.scrollHeight - box.clientHeight - box.scrollTop <= 8;
+  const position = box.scrollTop;
+  box.textContent = next;
+  box.scrollTop = follow ? box.scrollHeight : position;
 }
 let healthCounts = {};
 let healthRequest = 0;
