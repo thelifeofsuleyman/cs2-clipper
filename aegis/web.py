@@ -420,14 +420,17 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
 
     @app.get("/exports/<job_id>/zip")
     def download_batch_zip(job_id: str):
-        try:
-            archive = exports.bundle(job_id)
-        except OSError:
-            return jsonify(error="Could not package these exports. Check free disk space."), 503
-        if not archive:
-            return "Export batch is unavailable.", 404
-        return send_file(archive, download_name="RoundLatch-exports.zip",
-                         as_attachment=True, mimetype="application/zip")
+        def package():
+            try:
+                archive = exports.bundle(job_id)
+            except OSError:
+                return jsonify(error="Could not package these exports. Check free disk space."), 503
+            if not archive:
+                return "Export batch is unavailable.", 404
+            return send_file(archive, download_name="RoundLatch-exports.zip",
+                             as_attachment=True, mimetype="application/zip")
+
+        return run_media_job(package, clip_edit)
 
     @app.post("/api/clips/<clip_id>/trim")
     def api_trim_clip(clip_id: str):

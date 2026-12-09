@@ -2,6 +2,7 @@ import io
 import sys
 import time
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 
@@ -81,6 +82,11 @@ def test_batch_starts_after_gameover_and_exports_individual_files(app_client, da
         time.sleep(.04)
     assert client.get(f"/exports/{job_id}/0").data == b"small video"
     assert client.get(f"/exports/{job_id}/1").data == b"fitted video"
+    bundle = client.get(f"/exports/{job_id}/zip")
+    assert bundle.status_code == 200
+    with ZipFile(io.BytesIO(bundle.data)) as archive:
+        assert [archive.read(name) for name in archive.namelist()] == [b"small video", b"fitted video"]
+    bundle.close()
     ready = client.get(url, query_string={"since": waiting["revision"]}).json
     assert [item["state"] for item in ready["jobs"][0]["items"]] == ["ready", "ready"]
     assert client.delete(f"/api/batch-exports/{job_id}").status_code == 200
