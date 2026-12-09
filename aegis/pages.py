@@ -434,7 +434,8 @@ const cardPageSize = 48;
 let visibleCards = cardPageSize;
 let lastView = '';
 const selectedForExport = new Set();
-let batchFingerprint = '';
+let batchRevision = '';
+let pendingBatchRequests = 0;
 let batchRequest = 0;
 let playerTrigger, playerClipId, playerGeneration = 0, previewEnd;
 let shareId, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
@@ -949,15 +950,24 @@ function renderBatchSelection() {
   $('#batchCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');
 }
 
-async function loadBatchJobs() {
+async function loadBatchJobs(force = false) {
+  if (!force && pendingBatchRequests) return;
   const seq = ++batchRequest;
-  const data = await api('/api/batch-exports');
+  pendingBatchRequests++;
+  let data;
+  try {
+    data = await api('/api/batch-exports?since=' + batchRevision);
+  } finally {
+    pendingBatchRequests--;
+  }
   if (seq !== batchRequest || data.error) return;
   const panel = $('#batchJobs');
-  const version = JSON.stringify(data.jobs);
+  if (data.unchanged) {
+    panel.hidden = !exportsPage() || !panel.childElementCount;
+    return;
+  }
+  batchRevision = data.revision;
   panel.hidden = !exportsPage() || !data.jobs.length;
-  if (version === batchFingerprint) return;
-  batchFingerprint = version;
   const labels = {queued:'Waiting for a break in CS2', working:'Preparing…', error:'Export failed'};
   panel.innerHTML = data.jobs.length ? '<h2>After-match exports</h2>' + data.jobs.map(job => {
     const id = encodeURIComponent(job.id);
@@ -981,7 +991,7 @@ async function loadBatchJobs() {
       busy(button, '', async () => {
         const result = await api('/api/batch-exports/' + button.dataset.removeBatch, {method:'DELETE'});
         if (result.error) toast(result.error);
-        else await loadBatchJobs();
+        else await loadBatchJobs(true);
       });
     };
   }
@@ -994,7 +1004,7 @@ $('#queueBatch').onclick = () => busy($('#queueBatch'), 'Queuing…', async () =
   for (const id of ids) selectedForExport.delete(id);
   renderBatchSelection();
   renderClips();
-  await loadBatchJobs();
+  await loadBatchJobs(true);
 });
 
 $('#clipSearch').oninput = renderClips;
@@ -1054,7 +1064,7 @@ $('#queueCopy').onclick = () => busy($('#queueCopy'), 'Queuing…', async () => 
 $('#viewQueuedExports').onclick = () => {
   $('#shareDialog').close();
   openTab('matches');
-  loadBatchJobs();
+  loadBatchJobs(true);
 };
 $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async () => {
   clearShareCopy();

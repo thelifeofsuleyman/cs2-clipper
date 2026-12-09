@@ -31,6 +31,7 @@ class BatchExports:
         self._working = None
         self._wake = threading.Event()
         self._jobs = {}
+        self._revision = 0
         for info in self._root.glob("*/batch.json"):
             if not _JOB_ID.fullmatch(info.parent.name):
                 continue
@@ -43,8 +44,11 @@ class BatchExports:
         with self._lock:
             self._start_locked()
 
-    def list(self) -> list[dict]:
+    def snapshot(self, since: str | None = None) -> tuple[str, list[dict] | None]:
         with self._lock:
+            revision = str(self._revision)
+            if revision == since:
+                return revision, None
             jobs = list(reversed(self._jobs.values()))
             result = copy.deepcopy(jobs)
             if self._working:
@@ -52,7 +56,7 @@ class BatchExports:
                 for job in result:
                     if job["id"] == job_id:
                         job["items"][index]["state"] = "working"
-        return result
+        return revision, result
 
     def add(self, clip_ids: list[str], limit: int, *, window: tuple[float, float] | None = None) -> dict:
         clips = [self.catalog.get(clip_id) for clip_id in clip_ids]
@@ -69,6 +73,7 @@ class BatchExports:
         with self._lock:
             self._write(job)
             self._jobs[job["id"]] = job
+            self._revision += 1
             self._start_locked()
             self._wake.set()
             return copy.deepcopy(job)
@@ -107,6 +112,7 @@ class BatchExports:
                         continue
                     job, index = next_item
                     self._working = job["id"], index
+                    self._revision += 1
                 item = job["items"][index]
                 try:
                     prepared = self._prepare(job, index, item["clip_id"])
@@ -132,6 +138,7 @@ class BatchExports:
             finally:
                 with self._lock:
                     self._working = None
+                    self._revision += 1
                 self._media_lock.release()
 
     def _prepare(self, job: dict, index: int, clip_id: str) -> dict | None:
@@ -217,6 +224,7 @@ class BatchExports:
                     (directory / f".{index}-pending{suffix}").unlink(missing_ok=True)
             (directory / "batch.json").unlink(missing_ok=True)
             del self._jobs[job_id]
+            self._revision += 1
             try:
                 directory.rmdir()
             except OSError:
