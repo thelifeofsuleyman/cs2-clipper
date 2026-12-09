@@ -263,19 +263,31 @@ def capture_screen_test(ffmpeg: str | None, out_path: Path, seconds: int, cfg) -
     return None
 
 
-def make_thumbnail(ffmpeg: str | None, video: Path, clip_id: str) -> Path | None:
-    """Grab a frame ~2s in as a JPEG. Returns the thumb path or None."""
+def make_thumbnail(ffmpeg: str | None, video: Path, clip_id: str, duration: float = 0) -> Path | None:
+    """Extract a preview frame without competing heavily with game capture."""
     if not ffmpeg:
         return None
-    out = paths.thumbs_dir() / f"{clip_id}.jpg"
-    r = _run([ffmpeg, "-y", "-ss", "2", "-i", str(video),
-              "-frames:v", "1", "-vf", "scale=480:-1", str(out)])
-    if r.returncode == 0 and out.exists():
-        return out
-    # Retry from the very start for clips shorter than 2s.
-    r = _run([ffmpeg, "-y", "-i", str(video),
-              "-frames:v", "1", "-vf", "scale=480:-1", str(out)])
-    return out if (r.returncode == 0 and out.exists()) else None
+    out = None
+    start = min(2, duration / 2) if duration > 0 else 2
+    offsets = (start, 0) if start else (0,)
+    try:
+        out = paths.thumbs_dir() / f"{clip_id}.jpg"
+        for offset in offsets:
+            out.unlink(missing_ok=True)
+            result = _run([ffmpeg, "-v", "error", "-y", "-ss", str(offset), "-threads", "1",
+                           "-i", str(video), "-filter_threads", "1", "-frames:v", "1",
+                           "-vf", "scale=480:-1", "-threads", "1", str(out)],
+                          timeout=6, background=True)
+            if result.returncode == 0 and out.is_file() and out.stat().st_size:
+                return out
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"Could not create clip thumbnail: {exc}")
+    if out is not None:
+        try:
+            out.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return None
 
 
 def reencode_to_fit(ffmpeg: str | None, video: Path, out: Path, max_bytes: int, *,
