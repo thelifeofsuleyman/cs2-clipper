@@ -154,3 +154,28 @@ def test_export_copy_pauses_mid_file_and_cleans_partial_output(cfg, data_dir):
     queue.can_export = lambda: True
     assert queue._prepare(job, 0, clip.id)["bytes"] == source.stat().st_size
     assert (folder / "0.mp4").read_bytes() == source.read_bytes()
+
+
+def test_missing_export_is_requeued_on_restart_or_download(cfg, data_dir, monkeypatch):
+    import json
+    from threading import Lock
+    from aegis.batch_exports import BatchExports
+
+    monkeypatch.setattr(BatchExports, "_start_locked", lambda self: None)
+    job_id = "a" * 32
+    directory = data_dir / "exports" / job_id
+    directory.mkdir(parents=True)
+    item = {"clip_id": "clip", "title": "Clip", "state": "ready", "suffix": ".mp4", "bytes": 5}
+    (directory / "batch.json").write_text(json.dumps({"id": job_id, "max_mb": 10, "items": [item, item]}))
+    available = directory / "1.mp4"
+    available.write_bytes(b"video")
+    queue = BatchExports(cfg, None, lambda: False, Lock())
+    revision, jobs = queue.snapshot()
+    assert [entry["state"] for entry in jobs[0]["items"]] == ["queued", "ready"]
+    assert queue.download(job_id, 1)[0] == available
+
+    available.write_bytes(b"bad")
+    assert queue.download(job_id, 1) is None
+    updated, jobs = queue.snapshot(revision)
+    assert updated != revision
+    assert [entry["state"] for entry in jobs[0]["items"]] == ["queued", "queued"]

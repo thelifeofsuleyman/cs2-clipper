@@ -38,6 +38,14 @@ class BatchExports:
             try:
                 job = json.loads(info.read_text(encoding="utf-8"))
                 if job["id"] == info.parent.name and job["max_mb"] in LIMITS_MB and isinstance(job["items"], list):
+                    if not all(isinstance(item, dict) and isinstance(item.get("clip_id"), str)
+                               and item.get("state") in ("queued", "ready", "error", "working")
+                               and isinstance(item.get("title"), str) for item in job["items"]):
+                        raise ValueError("Invalid batch item")
+                    for index, item in enumerate(job["items"]):
+                        if item["state"] == "working" or (
+                                item["state"] == "ready" and self._ready_file(job, index) is None):
+                            self._queue_item(item)
                     self._jobs[job["id"]] = job
             except (OSError, ValueError, TypeError, KeyError):
                 log("Skipped an unreadable batch export record.")
@@ -181,15 +189,38 @@ class BatchExports:
             staged.unlink(missing_ok=True)
         return {"suffix": suffix, "bytes": size}
 
+    def _ready_file(self, job: dict, index: int) -> Path | None:
+        item = job["items"][index]
+        suffix = item.get("suffix")
+        if not isinstance(suffix, str) or suffix not in VIDEO_SUFFIXES:
+            return None
+        file = self._root / job["id"] / f"{index}{suffix}"
+        try:
+            return file if file.is_file() and file.stat().st_size == item.get("bytes") else None
+        except OSError:
+            return None
+
+    @staticmethod
+    def _queue_item(item: dict) -> None:
+        item["state"] = "queued"
+        for key in ("suffix", "bytes", "error"):
+            item.pop(key, None)
+
     def download(self, job_id: str, index: int) -> tuple[Path, str] | None:
         with self._lock:
             job = self._jobs.get(job_id)
             if not job or not 0 <= index < len(job["items"]):
                 return None
             item = job["items"][index]
-            if item["state"] != "ready" or item["suffix"] not in VIDEO_SUFFIXES:
+            if item["state"] != "ready":
                 return None
-            file = self._root / job_id / f"{index}{item['suffix']}"
+            file = self._ready_file(job, index)
+            if file is None:
+                self._queue_item(item)
+                self._revision += 1
+                self._start_locked()
+                self._wake.set()
+                return None
             title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", item["title"]).strip(" .") or "Clip"
             return file, f"{title[:200]}-share{item['suffix']}"
 
