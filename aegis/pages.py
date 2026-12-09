@@ -600,10 +600,17 @@ $('#reviewStorage').onclick = () => {
   $('#clipSort').focus();
 };
 
+let pendingClipRequests = 0;
 async function loadClips(force = false) {
-  if (document.hidden || backgrounded) return;
+  if (!force && (document.hidden || backgrounded || pendingClipRequests)) return;
   const seq = ++clipRequest;
-  const r = await api('/api/clips?since=' + (force ? '' : libraryRevision));
+  pendingClipRequests++;
+  let r;
+  try {
+    r = await api('/api/clips?since=' + (force ? '' : libraryRevision));
+  } finally {
+    pendingClipRequests--;
+  }
   if (seq !== clipRequest) return;
   if (r.error) {
     if (!fingerprint) $('#clipGrid').textContent = r.error;
