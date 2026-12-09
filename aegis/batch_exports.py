@@ -151,14 +151,21 @@ class BatchExports:
         if not self.can_export():
             raise media.ExportPaused
         window = job["items"][index].get("window")
-        with source.open("rb") as original:
-            data = original.read(limit + 1) if window is None and source.stat().st_size <= limit else b""
-        copy_original = 0 < len(data) <= limit
+        copy_original = window is None and 0 < source.stat().st_size <= limit
         suffix = source.suffix.lower() if copy_original else ".mp4"
         staged = directory / f".{index}-pending{suffix}"
         try:
             if copy_original:
-                staged.write_bytes(data)
+                with source.open("rb") as original, staged.open("wb") as destination:
+                    remaining = limit + 1
+                    while remaining:
+                        if not self.can_export():
+                            raise media.ExportPaused
+                        chunk = original.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            break
+                        destination.write(chunk)
+                        remaining -= len(chunk)
             else:
                 ffmpeg = media.resolve_ffmpeg(self.cfg.get("ffmpeg_path", ""))
                 options = {"window": window} if window is not None else {}

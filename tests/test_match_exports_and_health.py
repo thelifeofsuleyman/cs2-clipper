@@ -133,3 +133,24 @@ def test_latest_release_counts_include_only_official_packages(cfg, monkeypatch):
                         }))
     release = update.ReleaseChecker(cfg).check()
     assert release.info is None and release.downloads == 11
+
+
+def test_export_copy_pauses_mid_file_and_cleans_partial_output(cfg, data_dir):
+    from threading import Lock
+    from aegis.batch_exports import BatchExports
+
+    source = data_dir / "source.mp4"
+    source.write_bytes(b"x" * (2 * 1024 * 1024))
+    clip = Clip(id="clip", path=str(source), created=1)
+    catalog = SimpleNamespace(get=lambda _: clip)
+    active = iter([True, True, False])
+    queue = BatchExports(cfg, catalog, lambda: next(active), Lock())
+    job = {"id": "batch", "max_mb": 10, "items": [{}]}
+    folder = data_dir / "exports" / job["id"]
+    folder.mkdir(parents=True)
+    with pytest.raises(media.ExportPaused):
+        queue._prepare(job, 0, clip.id)
+    assert list(folder.iterdir()) == []
+    queue.can_export = lambda: True
+    assert queue._prepare(job, 0, clip.id)["bytes"] == source.stat().st_size
+    assert (folder / "0.mp4").read_bytes() == source.read_bytes()
