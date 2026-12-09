@@ -8,7 +8,9 @@ import sys
 import threading
 import time
 import wave
+from bisect import bisect_left
 from collections import deque
+from operator import itemgetter
 from pathlib import Path
 
 from .log import log
@@ -47,16 +49,22 @@ class AudioBuffer:
     def write(self, spans: list[tuple[float, float]], path: Path) -> None:
         """Write audio for the selected video spans and fill gaps with silence."""
         with self._lock:
-            samples = sorted(self._samples, key=lambda sample: sample[0])
+            samples = list(self._samples)
+        # Keep sorting and indexing off the capture callback's lock. A packet
+        # starting before a cut can still contain its first audio frames.
+        by_start = itemgetter(0)
+        samples.sort(key=by_start)
         frame_bytes = self._channels * 2
+        longest = max((len(data) for _, data in samples), default=0) / (frame_bytes * self._rate)
         with wave.open(str(path), "wb") as out:
             out.setparams((self._channels, 2, self._rate, 0, "NONE", "not compressed"))
             for start, stop in spans:
                 frames = round((stop - start) * self._rate)
                 pcm = bytearray(frames * frame_bytes)
-                for at, data in samples:
-                    if at >= stop:
-                        break
+                begin_packet = bisect_left(samples, start - longest, key=by_start)
+                end_packet = bisect_left(samples, stop, key=by_start)
+                for index in range(begin_packet, end_packet):
+                    at, data = samples[index]
                     offset = round((at - start) * self._rate)
                     first = max(0, -offset)
                     past = min(len(data) // frame_bytes, frames - offset)

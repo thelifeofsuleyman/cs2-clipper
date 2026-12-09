@@ -255,3 +255,76 @@ def test_encoder_probe_retries_failures_and_refreshes_replaced_binary(tmp_path, 
     binary.write_bytes(b"replacement")
     assert recorder._encoders_text(str(binary)) == "replacement"
     assert len(calls) == 3
+
+
+def test_closed_buffer_keeps_final_kill_and_avoids_repeated_audio():
+    entries = [(Path("third.ts"), 15.0), (Path("first.ts"), 12.0), (Path("second.ts"), 14.99)]
+    closed = recorder._closed_segment_times(entries, 2, 0.5)
+    assert [end for _, end in closed] == [12.0, 14.5, 15.0]
+    ranges = [(13, 16.8)]  # Last kill at 14.8, capture ended during post-roll.
+    assert recorder.highlight_segments(closed, ranges, 2, after=2) == []
+    assert recorder.highlight_segments(closed, ranges, 2, after=2, final_duration=.5) == [
+        Path("second.ts"), Path("third.ts")]
+    assert recorder.highlight_segments(closed, [(14, 18)], 2, after=2, final_duration=.5) == []
+    assert recorder.pick_segments(closed, 30, 2, finalized=True)[-1] == Path("third.ts")
+
+
+def test_focus_loss_waits_for_game_exit_before_flushing_round(cfg, monkeypatch):
+    exits = []
+    rec = recorder.BuiltinRecorder(cfg, on_game_exit=lambda: exits.append(True))
+    rec._stage = "ready"
+    rec._proc = SimpleNamespace(poll=lambda: None)
+    monkeypatch.setattr(rec, "_terminate", lambda _: None)
+    now = [100.0]
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(recorder, "_process_running", lambda _: True)
+    rec._game_closed("paused_window")
+    assert exits == []
+    monkeypatch.setattr(recorder, "_process_running", lambda _: False)
+    now[0] += 3
+    rec._game_closed("paused_window")
+    now[0] += 3
+    rec._game_closed("paused_window")
+    assert exits == [True]
+
+
+def test_clean_shutdown_includes_short_final_segment_in_saved_timeline(cfg, tmp_path, monkeypatch):
+    import io
+
+    rec = recorder.BuiltinRecorder(cfg)
+    rec._stage = "ready"
+    commands = io.BytesIO()
+
+    class Capture:
+        stdin = commands
+        returncode = None
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self, timeout):
+            assert self.stdin.getvalue() == b"q"
+            self.returncode = 0
+            return 0
+
+    rec._proc = Capture()
+    files = [rec._bdir / f"seg_{i:03d}.ts" for i in range(2)]
+    for path in files:
+        path.write_bytes(b"video")
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: 15, time=lambda: 15))
+    monkeypatch.setattr(rec, "_segment_entries", lambda: [(files[0], 14_990_000_000), (files[1], 15_000_000_000)])
+    monkeypatch.setattr(recorder.media, "resolve_ffmpeg", lambda _: "ffmpeg")
+    monkeypatch.setattr(recorder.media, "probe_duration", lambda *_: 0.5)
+
+    def remux(cmd, **kwargs):
+        listing = Path(cmd[cmd.index("-i") + 1]).read_text()
+        assert listing.count("file ") == 2
+        Path(cmd[-1]).write_bytes(b"replay")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(recorder.media, "_run", remux)
+    rec._game_closed()
+    output = tmp_path / "last-round.mp4"
+    after = cfg.highlight_padding()[1]
+    assert rec.save(30, output, [(13, 14.8 + after)]) == output
+    assert rec.last_saved_spans == ((12.5, 14.5), (14.5, 15.0))

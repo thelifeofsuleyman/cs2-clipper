@@ -237,3 +237,30 @@ def test_merge_round_clips_keeps_originals_and_sums_kills(cfg, data_dir, monkeyp
     assert clip.kill_markers == [{"time": 0.75, "kills": 1}, {"time": 3.0, "kills": 2}]
     assert Path(clip.path).read_bytes() == b"merged"
     assert all(source.read_bytes() == b"source" for source in sources)
+
+
+def test_game_exit_saves_pending_round_and_retry_updates_notice(cfg, monkeypatch):
+    engine = Engine(cfg, Catalog())
+    exited = engine.recorder._on_game_exit
+    engine.recorder = FakeRecorder()
+    timers = []
+    monkeypatch.setattr("aegis.engine.threading.Timer.start", lambda timer: timers.append(timer))
+    for count in (0, 1):
+        event = _gsi(count)
+        event["map"]["mode"] = "competitive"
+        engine.handle_payload(event)
+    assert not timers
+    engine.handle_payload({"player": {"activity": "menu"}})
+    assert len(timers) == 1
+    exited()
+    assert timers[0].finished.is_set()
+    assert timers[1].interval == 0
+    with monkeypatch.context() as patch:
+        patch.setattr(engine.recorder, "save", lambda *_: None)
+        timers[1].function()
+    failed = engine.status()["highlight_notice"]
+    assert failed["state"] == "failed"
+    timers[2].function()
+    assert engine.status()["highlight_notice"]["state"] == "saved"
+    assert failed["state"] == "failed"
+    assert len(engine.catalog.list()) == 1

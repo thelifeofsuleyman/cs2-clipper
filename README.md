@@ -76,8 +76,10 @@ Markers and match recaps appear on new clips with CS2 game updates.
 Under **Settings → Highlights**, choose Standard, Competitive, or Custom footage
 around each kill. Built-in capture joins complete segments and can retain a
 little extra footage at each cut.
-When capture is set to run only with CS2, RoundLatch keeps the last completed replay
-segments available for 30 seconds after the game closes.
+When built-in capture stops with CS2, RoundLatch tries to save any pending
+highlight, even if the game closed before sending the round result. A clean
+recorder shutdown also keeps the final partial segment. Leave RoundLatch open
+and use **Save replay** within 30 seconds if you want a separate manual copy.
 
 In **Share**, download the original or prepare a local MP4 copy for a 10 MB or
 25 MB limit. Downloading a smaller copy keeps the original in your library.

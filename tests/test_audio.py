@@ -97,3 +97,17 @@ def test_process_audio_keeps_invalid_packets_contiguous_and_preserves_timestampe
     ))
     capture._receive_pcm(SimpleNamespace(stdout=stdout))
     assert [start for start, _ in capture._samples] == pytest.approx([49.988, 49.998, 50.008, 50.088], abs=1e-6)
+
+
+def test_audio_index_keeps_overlapping_packets_and_out_of_order_cuts(tmp_path):
+    speaker = SpeakerBuffer(30)
+    speaker._rate, speaker._channels = 4, 1
+    speaker._samples.extend([
+        (11.25, struct.pack("<h", 99)),
+        (10, struct.pack("<8h", *range(8))),
+        (10.25, struct.pack("<h", 88)),
+    ])
+    out = tmp_path / "cuts.wav"
+    speaker.write([(11, 12), (10, 11)], out)
+    with wave.open(str(out), "rb") as audio:
+        assert struct.unpack("<8h", audio.readframes(8)) == (4, 99, 6, 7, 0, 88, 2, 3)

@@ -227,16 +227,15 @@ def build_capture_cmd(
 
 
 def pick_segments(entries: list[tuple[Path, float]], clip_seconds: float,
-                  segment_time: float) -> list[Path]:
+                  segment_time: float, *, finalized: bool = False) -> list[Path]:
     """Pick the newest segments covering `clip_seconds`, in chronological order.
 
-    entries: (path, mtime) pairs. We drop the single newest file because it's the
-    one ffmpeg is still writing, then take enough older ones to span the window.
+    The newest segment is safe only after FFmpeg has finished writing it.
     """
     if not entries:
         return []
     ordered = sorted(entries, key=lambda e: e[1])  # oldest -> newest
-    complete = ordered[:-1] if len(ordered) > 1 else ordered
+    complete = ordered[:-1] if not finalized and len(ordered) > 1 else ordered
     need = max(1, math.ceil(clip_seconds / max(segment_time, 0.1)) + 1)
     chosen = complete[-need:]
     return [p for p, _ in chosen]
@@ -255,9 +254,17 @@ def highlight_ranges(kills: list[float], before: float = HIGHLIGHT_LEAD,
 
 
 def highlight_segments(entries: list[tuple[Path, float]], ranges: list[tuple[float, float]],
-                       segment_time: float, after: float = HIGHLIGHT_TAIL) -> list[Path]:
-    complete = sorted(entries, key=lambda entry: entry[1])[:-1]
-    if not complete or not ranges or complete[-1][1] < ranges[-1][1] - 0.25:
+                       segment_time: float, after: float = HIGHLIGHT_TAIL, *,
+                       final_duration: float = 0.0) -> list[Path]:
+    finalized = final_duration > 0
+    complete = sorted(entries, key=lambda entry: entry[1])
+    if not finalized:
+        complete = complete[:-1]
+    if not complete or not ranges:
+        return []
+    # After capture stops there is no more post-roll to wait for.
+    required_end = ranges[-1][1] - (after if finalized else 0.25)
+    if complete[-1][1] < required_end:
         return []
     last_kill = ranges[-1][1] - after
     if last_kill < complete[0][1] - segment_time:
@@ -265,9 +272,26 @@ def highlight_segments(entries: list[tuple[Path, float]], ranges: list[tuple[flo
     # Segment timestamps come from file writes. Ignore a tiny boundary overlap
     # so timestamp jitter does not append a whole extra segment to each cut.
     tolerance = 0.15
-    return [segment for segment, end in complete
-            if any(start + tolerance < end and stop - tolerance > end - segment_time
-                   for start, stop in ranges)]
+    selected = []
+    for segment, end in complete:
+        duration = final_duration if finalized and segment == complete[-1][0] else segment_time
+        if any(start + tolerance < end and stop - tolerance > end - duration for start, stop in ranges):
+            selected.append(segment)
+    return selected
+
+
+def _closed_segment_times(entries: list[tuple[Path, float]], segment_time: float,
+                          final_duration: float) -> list[tuple[Path, float]]:
+    # Encoder shutdown can flush several files together. Work backwards from
+    # the last write so adjacent segments never reuse the same audio samples.
+    ordered = sorted(entries, key=lambda entry: entry[1])
+    next_start = ordered[-1][1] - final_duration
+    for index in range(len(ordered) - 2, -1, -1):
+        path, written = ordered[index]
+        end = min(written, next_start)
+        ordered[index] = (path, end)
+        next_start = end - segment_time
+    return ordered
 
 
 # ───────── interface ─────────
@@ -285,17 +309,19 @@ class Recorder(ABC):
     def status(self) -> dict: ...
 
 
-def make_recorder(cfg: Config, health=None) -> Recorder:
+def make_recorder(cfg: Config, health=None, *, on_game_exit=None) -> Recorder:
     backend = cfg.get("recording.backend", "builtin")
     if backend == "obs":
         return ObsRecorder(cfg)
-    return BuiltinRecorder(cfg, health)
+    return BuiltinRecorder(cfg, health, on_game_exit=on_game_exit)
 
 
 # ───────── built-in ffmpeg recorder ─────────
 class BuiltinRecorder(Recorder):
-    def __init__(self, cfg: Config, health=None):
+    def __init__(self, cfg: Config, health=None, *, on_game_exit=None):
         self.cfg = cfg
+        self._on_game_exit = on_game_exit
+        self._next_exit_check = 0.0
         self._health = health
         self._capture_started = None
         self._proc: subprocess.Popen | None = None
@@ -303,6 +329,7 @@ class BuiltinRecorder(Recorder):
         self._snapshot_lock = threading.Lock()
         self._buffer_generation = 0
         self._retained_until = 0.0
+        self._finalized = False
         self._retained_speaker: SpeakerBuffer | ProcessAudioBuffer | None = None
         self._supervisor: threading.Thread | None = None
         self._stop = threading.Event()
@@ -460,7 +487,23 @@ class BuiltinRecorder(Recorder):
                 self._retained_until = now + REPLAY_GRACE_SECONDS
                 self._retained_speaker = self._speaker
             expired = 0 < self._retained_until <= now
-        self._kill_proc()
+        if self._proc is not None:
+            # A concurrent save must see either the live buffer or the closed one.
+            with self._snapshot_lock:
+                self._finalized = self._kill_proc(finish=True)
+            self._next_exit_check = now
+        # Alt-tab can precede a real exit. Check only while the replay is still
+        # available, and never split a round just because focus changed.
+        if (self._on_game_exit and now < self._retained_until and now >= self._next_exit_check
+                and not self._stop.is_set()):
+            self._next_exit_check = now + 2
+            try:
+                exited = state == "waiting_game" or not _process_running("cs2.exe")
+            except OSError:
+                exited = False
+            if exited:
+                self._next_exit_check = self._retained_until
+                self._on_game_exit()
         if expired:
             self._discard_segments()
         self._stage = state
@@ -550,7 +593,7 @@ class BuiltinRecorder(Recorder):
         try:
             stderr = tempfile.TemporaryFile()
             proc = subprocess.Popen(
-                cmd, stdout=subprocess.PIPE if track else subprocess.DEVNULL,
+                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE if track else subprocess.DEVNULL,
                 stderr=stderr, creationflags=_NO_WINDOW,
             )
         except (OSError, ValueError) as e:
@@ -628,23 +671,33 @@ class BuiltinRecorder(Recorder):
         log(f"Capture failed ({self._method}, {self._encoder}): {reason}")
         self._kill_proc()
 
-    def _kill_proc(self) -> None:
+    def _kill_proc(self, *, finish: bool = False) -> bool:
         with self._lock:
             p = self._proc
             self._proc = None
             err, self._stderr = self._stderr, None
             speaker, self._speaker = self._speaker, None
-        if speaker:
-            speaker.stop()
+        finalized = bool(p and finish and p.poll() == 0)
+        if p and finish and getattr(p, "stdin", None) is not None and p.poll() is None:
+            try:
+                p.stdin.write(b"q")
+                p.stdin.flush()
+                finalized = p.wait(timeout=1) == 0
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
         if p:
             self._terminate(p)
+        if speaker:
+            speaker.stop()
         if err:
             err.close()
+        return finalized
 
     def _discard_segments(self) -> None:
         # A restarting encoder must wait until the current save has copied its files.
         with self._snapshot_lock:
             with self._lock:
+                self._finalized = False
                 self._buffer_generation += 1
                 self._retained_until = 0.0
                 self._retained_speaker = None
@@ -662,6 +715,11 @@ class BuiltinRecorder(Recorder):
                     proc.kill()
                     proc.wait(timeout=3)
             except Exception:
+                pass
+        if getattr(proc, "stdin", None) is not None:
+            try:
+                proc.stdin.close()
+            except OSError:
                 pass
 
     # -- save --
@@ -718,11 +776,20 @@ class BuiltinRecorder(Recorder):
                             return None
                         speaker = self._speaker if live else self._retained_speaker
                     entries = [(path, ns / 1e9 - offset) for path, ns in self._segment_entries()]
-                    if len(entries) < 2:
+                    final_path = None
+                    final_duration = 0.0
+                    if retained and self._finalized and entries:
+                        final_path = max(entries, key=lambda entry: entry[1])[0]
+                        final_duration = media.probe_duration(ffmpeg, final_path)
+                    finalized = final_duration > 0
+                    if finalized:
+                        entries = _closed_segment_times(entries, seg_time, final_duration)
+                    if len(entries) < 2 and not finalized:
                         self._save_error = "The replay buffer is still warming up."
                         return None
-                    segs = (pick_segments(entries, seconds, seg_time) if ranges is None
-                            else highlight_segments(entries, ranges, seg_time, self.cfg.highlight_padding()[1]))
+                    segs = (pick_segments(entries, seconds, seg_time, finalized=finalized) if ranges is None
+                            else highlight_segments(entries, ranges, seg_time, self.cfg.highlight_padding()[1],
+                                                    final_duration=final_duration))
                     if not segs:
                         return None
                     for i, segment in enumerate(segs):
@@ -735,7 +802,10 @@ class BuiltinRecorder(Recorder):
                        "-f", "concat", "-safe", "1", "-i", str(listfile)]
                 output = ["-movflags", "+faststart", str(out_path)]
                 ends = dict(entries)
-                spans = [(ends[segment] - seg_time, ends[segment]) for segment in segs]
+                spans = []
+                for segment in segs:
+                    duration = final_duration if finalized and segment == final_path else seg_time
+                    spans.append((ends[segment] - duration, ends[segment]))
                 if speaker and (not isinstance(speaker, ProcessAudioBuffer) or speaker.buffered.is_set()):
                     try:
                         wav = temp / "speaker.wav"

@@ -75,7 +75,7 @@ class Engine:
         self.cfg = cfg
         self.catalog = catalog
         self.health = HealthMetrics(cfg)
-        self.recorder = make_recorder(cfg, self.health)
+        self.recorder = make_recorder(cfg, self.health, on_game_exit=self._game_exited)
         self.replay_hotkey_state = "off"
         self.replay_receipt = None
         self._highlight_notice = None
@@ -135,6 +135,9 @@ class Engine:
                 elif not map_obj and player.get("activity") == "menu":
                     self._game_phase = "menu"
                     self._game_phase_at = self._last_gsi
+                    if self._kill_events and self._timer_token is None:
+                        self._arm_timer(max(2, self.cfg.highlight_padding()[1]))
+                    return
 
         owner = str(provider.get("steamid") or "")
         observed = str(player.get("steamid") or "")
@@ -273,6 +276,13 @@ class Engine:
         self._state["pending_kills"] = 0
         return snapshot
 
+    def _game_exited(self) -> None:
+        # CS2 can close before sending the final round update. The recorder has
+        # stopped, so there is no further footage to wait for.
+        with self._lock:
+            if self._kill_events:
+                self._arm_timer(0)
+
     def _arm_timer(self, delay: float | None = None) -> None:
         if self._timer is not None:
             self._timer.cancel()
@@ -314,7 +324,7 @@ class Engine:
         never leak a second capture process."""
         with self._rec_lock:
             self.recorder.stop()                 # synchronous: old ffmpeg is gone
-            self.recorder = make_recorder(self.cfg, self.health)
+            self.recorder = make_recorder(self.cfg, self.health, on_game_exit=self._game_exited)
             self.recorder.start()
 
     # ───────── status for the dashboard ─────────
@@ -324,7 +334,7 @@ class Engine:
             last_gsi = self._last_gsi
             mode = self._last_mode
             round_highlights = mode in ROUND_MODES and self._state["round_n"] > 0
-            highlight_notice = self._highlight_notice
+            highlight_notice = self._highlight_notice.copy() if self._highlight_notice else None
         rec = self.recorder.status()
         return {
             "recorder": rec,
@@ -422,7 +432,12 @@ class Engine:
     def _finish_highlight_notice(self, previous: dict | None, state: str, message: str) -> None:
         with self._lock:
             if self._highlight_notice is previous:
-                self._highlight_notice = {"state": state, "message": message}
+                # A detached round keeps this identity across retries. A newer
+                # round replaces it, so late completions cannot overwrite its status.
+                if previous is None:
+                    self._highlight_notice = {"state": state, "message": message}
+                else:
+                    previous.update(state=state, message=message)
 
     def _save_current_streak(self, token, snapshot=None) -> tuple | None:
         # Snapshot the streak but DON'T zero it yet — only deduct once we know
