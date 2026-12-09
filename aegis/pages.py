@@ -1394,6 +1394,12 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>RoundLatch · Settings</title><style>%CSS%
 .wizard{max-width:1010px;padding:clamp(22px,4vw,48px);padding-bottom:22px}
+.settings-search{margin-bottom:20px;max-width:620px}
+.settings-search input{width:100%}
+#settingResults{display:grid;gap:4px;margin-top:6px;max-height:260px;overflow:auto}
+#settingResults button{text-align:left;white-space:normal}
+#settingResults:empty{display:none}
+.step :is(input,select,summary,button){scroll-margin-block:110px}
 .settings-layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:24px;align-items:start}
 .settings-nav{position:sticky;top:83px;display:grid;gap:5px}
 .hint{color:var(--muted);margin:6px 0 16px}
@@ -1429,6 +1435,11 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 </header>
 <main class=wizard>
   <header class=page-heading><h1 id=settingsTitle>Settings</h1></header>
+  <div class=settings-search role=search>
+    <input type=search id=findSetting placeholder="Find a setting, such as audio, hotkey or save folder"
+           aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
+    <div id=settingResults aria-live=polite></div>
+  </div>
   <div class=settings-layout>
   <nav class=settings-nav aria-label="Settings sections">
     <a class=rail-item href="#recording">Recording</a>
@@ -1606,6 +1617,75 @@ const $ = selector => document.querySelector(selector);
 let savedSettings, firstRun = false, settingsBusy = false;
 const panels = [...document.querySelectorAll('[data-settings-panel]')];
 const links = [...document.querySelectorAll('.settings-nav a')];
+const settingAliases = {
+  replay_hotkey:'hotkey key bind keyboard', clips_dir:'path location save folder videos',
+  audio_source:'sound volume', rec_preset:'resolution bitrate fps', rec_performance:'performance lag',
+  highlight_modes:'autoclip automatic disable ranked', highlight_window:'trim padding duration',
+  rec_clip:'duration seconds', clipBudget:'disk space limit'
+};
+const finder = $('#findSetting');
+const results = $('#settingResults');
+function openSetting(panel, target) {
+  finder.value = '';
+  results.replaceChildren();
+  if (location.hash !== '#' + panel.id) history.pushState(null, '', '#' + panel.id);
+  showSettingsSection(panel.id);
+  // Conditional fields are controlled by another setting. Take the user there
+  // without changing their recorder, audio source or highlight duration.
+  if (target.closest('#obsFields[hidden], #builtinFields[hidden]')) {
+    toast(target.closest('#obsFields') ? 'Choose OBS Studio to see this setting.' : 'Choose Built-in to see this setting.');
+    target = $('#rec_backend');
+  } else if (target.closest('#highlightCustom[hidden]')) {
+    toast('Choose Custom to adjust the seconds before and after each kill.');
+    target = $('#highlight_window');
+  } else if (target.closest('#audioControls[hidden]')) {
+    toast('Choose an audio source to enable the live meter and preview.');
+    target = $('#audio_source');
+  } else if (target.id === 'rec_gate' && target.disabled) {
+    toast('Window capture already pauses when CS2 loses focus.');
+    target = $('#rec_window');
+  } else if (target.id === 'polish_en' && target.disabled) {
+    toast('Clip effects are paused by your recording performance settings.');
+    target = $('#effectsHint');
+    target.tabIndex = -1;
+  }
+  const details = target.closest('details');
+  if (details) details.open = true;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'center'});
+}
+finder.oninput = () => {
+  results.replaceChildren();
+  const query = finder.value.trim().toLowerCase();
+  if (!query) return;
+  const terms = query.split(/\s+/);
+  for (const panel of panels) {
+    const section = panel.querySelector('h2').textContent;
+    for (const label of panel.querySelectorAll('label[for], summary, #captureBtn, #previewBtn, #checkReplay, #connectBtn')) {
+      const target = label.control || label;
+      if (target.hidden) continue;
+      const title = label.firstChild.textContent.trim();
+      const options = target.tagName === 'SELECT' ? target.textContent : '';
+      const group = label.closest('details')?.querySelector('summary')?.textContent;
+      const text = [section, group, label.textContent, options, settingAliases[target.id]].join(' ').toLowerCase();
+      if (!terms.every(term => text.includes(term))) continue;
+      const button = document.createElement('button');
+      button.textContent = section + ' · ' + title;
+      button.onclick = () => openSetting(panel, target.id === 'audioMeter' ? $('#previewAudio') : target);
+      results.append(button);
+    }
+  }
+  if (!results.childElementCount) results.textContent = 'No settings found. Try a shorter search.';
+};
+finder.onkeydown = event => {
+  const first = results.querySelector('button');
+  if (!first) return;
+  if (event.key === 'Enter') first.click();
+  else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    first.focus();
+  }
+};
 function showSettingsSection(section) {
   if (!panels.some(panel => panel.id === section)) section = firstRun ? 'connection' : 'recording';
   for (const panel of panels) panel.hidden = panel.id !== section;
@@ -1839,7 +1919,7 @@ function enableFolderPicker() {
   $('#browseClips').hidden = !window.pywebview?.api?.choose_clips_folder;
   $('#chooseBackupOutput').hidden = $('#chooseBackupInput').hidden = !window.pywebview?.api?.choose_library_backup;
 }
-let audioPreviewUrl, settingsBackgrounded = false;
+let audioPreviewUrl, settingsBackgrounded = false, audioRequestPending = false;
 window.__roundLatchVisible = visible => {
   settingsBackgrounded = !visible;
   if (visible) refreshAudio();
@@ -1855,8 +1935,20 @@ function clearAudioPreview() {
 }
 async function refreshAudio() {
   if (document.hidden || settingsBackgrounded || $('#recording').hidden || $('#audioControls').hidden) return;
-  const result = await api('/api/audio-status');
-  if (result.error || $('#audioControls').hidden || $('#recording').hidden) return;
+  if (audioRequestPending) return;
+  audioRequestPending = true;
+  let result;
+  try {
+    result = await api('/api/audio-status', {}, 3000);
+  } finally {
+    audioRequestPending = false;
+  }
+  if ($('#audioControls').hidden || $('#recording').hidden) return;
+  if (result.error) {
+    $('#audioMeter').value = 0;
+    $('#audioStatus').textContent = 'Audio meter unavailable. Reconnecting…';
+    return;
+  }
   const matching = result.source === $('#audio_source').value;
   $('#audioMeter').value = matching ? result.level : 0;
   const text = !matching ? 'Save this audio source to see its live level. You can preview it now.' :
