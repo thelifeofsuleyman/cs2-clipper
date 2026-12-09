@@ -974,17 +974,40 @@ async function loadBatchJobs(force = false) {
     const rows = job.items.map((item, index) => {
       const name = escape(item.title);
       if (item.state === 'ready') {
-        return '<li><a href="/exports/' + id + '/' + index + '">Download ' + name +
+        return '<li><a download data-export-clip href="/exports/' + id + '/' + index + '">Download ' + name +
           '</a> <span>· ' + fileSize(item.bytes) + '</span></li>';
       }
       return '<li>' + name + ' <span>· ' + escape(item.error || labels[item.state]) + '</span></li>';
     }).join('');
     const zip = job.items.length > 1 && job.items.every(item => item.state === 'ready') ?
-      '<a class=settings-link href="/exports/' + id + '/zip">Download batch ZIP</a>' : '';
+      '<a class=settings-link download href="/exports/' + id + '/zip">Download batch ZIP</a>' : '';
     return '<div class=batch-job><div><strong>' + job.max_mb + ' MB per clip</strong><ul>' + rows + '</ul>' + zip +
       '</div><button data-remove-batch="' + id + '"' +
       (job.items.some(item => item.state === 'working') ? ' disabled' : '') + '>Remove batch</button></div>';
   }).join('') : '';
+  for (const link of panel.querySelectorAll('[data-export-clip]')) {
+    link.onclick = async event => {
+      event.preventDefault();
+      if (link.getAttribute('aria-busy') === 'true') return;
+      link.setAttribute('aria-busy', 'true');
+      try {
+        const response = await apiFetch(link.href, {method:'HEAD'}, 6000);
+        if (response.ok) {
+          const download = document.createElement('a');
+          download.href = link.href;
+          download.download = '';
+          download.click();
+        } else {
+          toast('Export unavailable. Check the export queue for its latest status.');
+          await loadBatchJobs(true);
+        }
+      } catch {
+        toast('Could not reach RoundLatch. Try downloading again.');
+      } finally {
+        link.removeAttribute('aria-busy');
+      }
+    };
+  }
   for (const button of panel.querySelectorAll('[data-remove-batch]')) {
     button.onclick = () => {
       if (!confirm('Remove this batch and its export copies?')) return;
