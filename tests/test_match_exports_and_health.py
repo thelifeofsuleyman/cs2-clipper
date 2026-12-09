@@ -82,6 +82,10 @@ def test_batch_starts_after_gameover_and_exports_individual_files(app_client, da
         time.sleep(.04)
     assert client.get(f"/exports/{job_id}/0").data == b"small video"
     assert client.get(f"/exports/{job_id}/1").data == b"fitted video"
+    engine.handle_payload({"provider": {"steamid": "owner"}, "map": {"phase": "live"}})
+    assert client.get(f"/exports/{job_id}/zip").status_code == 409
+    assert client.get(f"/exports/{job_id}/0").data == b"small video"
+    engine.handle_payload({"provider": {"steamid": "owner"}, "map": {"phase": "gameover"}})
     bundle = client.get(f"/exports/{job_id}/zip")
     assert bundle.status_code == 200
     with ZipFile(io.BytesIO(bundle.data)) as archive:

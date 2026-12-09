@@ -423,6 +423,8 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         def package():
             try:
                 archive = exports.bundle(job_id)
+            except media.ExportPaused:
+                return jsonify(error="Download the batch ZIP during a break in CS2."), 409
             except OSError:
                 return jsonify(error="Could not package these exports. Check free disk space."), 503
             if not archive:

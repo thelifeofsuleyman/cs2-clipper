@@ -230,6 +230,8 @@ class BatchExports:
             if not job or len(job["items"]) < 2 or any(item["state"] != "ready" for item in job["items"]):
                 return None
             count = len(job["items"])
+        if not self.can_export():
+            raise media.ExportPaused
         archive = tempfile.TemporaryFile()
         try:
             with ZipFile(archive, "w", compression=ZIP_STORED) as zipped:
@@ -238,7 +240,14 @@ class BatchExports:
                     if not item:
                         raise FileNotFoundError
                     source, filename = item
-                    zipped.write(source, arcname=f"{index + 1:02d}-{filename}")
+                    with source.open("rb") as video, zipped.open(f"{index + 1:02d}-{filename}", "w") as entry:
+                        while self.can_export():
+                            chunk = video.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            entry.write(chunk)
+                        else:
+                            raise media.ExportPaused
             archive.seek(0)
             return archive
         except FileNotFoundError:
