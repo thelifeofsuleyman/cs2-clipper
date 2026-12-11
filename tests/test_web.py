@@ -348,6 +348,11 @@ def test_clip_thumbnail_reuses_private_browser_cache(app_client, data_dir):
     thumbnail.write_bytes(b"thumbnail fixture")
     catalog.add(Clip(id="example", path=str(data_dir / "clip.mp4"), created=1, thumb=thumbnail.name))
 
+    catalog.add(Clip(id="no-thumb", path=str(data_dir / "other.mp4"), created=2))
+    clips = {clip["id"]: clip for clip in client.get("/api/clips").json["clips"]}
+    assert clips["example"]["has_thumbnail"] is True
+    assert clips["no-thumb"]["has_thumbnail"] is False
+
     response = client.get(url)
     assert response.data == b"thumbnail fixture"
     assert response.cache_control.private and response.cache_control.max_age == 300
