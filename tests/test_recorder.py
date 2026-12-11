@@ -389,3 +389,28 @@ def test_obs_replay_wait_checks_for_stable_file_within_timeout(tmp_path, monkeyp
     started = clock[0]
     assert recorder._wait_for_new_clip(tmp_path, 1, 2) is None
     assert clock[0] - started == 1
+
+
+def test_obs_replay_rescans_when_candidate_disappears(tmp_path, monkeypatch):
+    clock = [0.0]
+    first = tmp_path / "first.mp4"
+    final = tmp_path / "final.mkv"
+    first.write_bytes(b"partial")
+
+    def sleep(delay):
+        clock[0] += delay
+        if first.exists():
+            first.unlink()
+            final.write_bytes(b"completed replay")
+
+    scan = recorder._latest_obs_file
+    scanned = []
+
+    def count_scans(*args):
+        scanned.append(clock[0])
+        return scan(*args)
+
+    monkeypatch.setattr(recorder, "_latest_obs_file", count_scans)
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    assert recorder._wait_for_new_clip(tmp_path, 3, 0) == final
+    assert len(scanned) == 2  # Initial scan and replacement only.
