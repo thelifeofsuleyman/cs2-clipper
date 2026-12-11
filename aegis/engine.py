@@ -555,6 +555,8 @@ class Engine:
             final = self._finalize_clip(produced, map_name, kills)
         if limit and not generated and final == clip_path:
             raise OSError("The OBS highlight could not be moved to the managed clip folder.")
+        if not limit and self.cfg.get("uploads.gallery.enabled"):
+            metadata = {**metadata, "uploads": {"gallery": "ok"}}
         try:
             clip = self._catalog_clip(final, kills, map_name, round_n, side, metadata=metadata, limit=limit)
         except (ClipBudgetFull, HighlightNotKept):

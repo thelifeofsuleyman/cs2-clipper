@@ -158,6 +158,7 @@ def test_streak_saves_and_catalogs(cfg):
     assert len(clips) == 1
     assert clips[0].kills == 2
     assert clips[0].uploads.get("gallery") == "ok"
+    assert eng.catalog.revision == 1
 
 
 def test_min_kills_gate_skips_solo(cfg):
