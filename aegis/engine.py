@@ -426,9 +426,10 @@ class Engine:
                 self._finish_highlight_notice(notice, "failed",
                                               "The highlight could not be added to the library. Check Activity.")
             else:
-                self.health.add(clips_saved=1)
+                missing_audio = self._expected_audio_missing(saved_clip)
+                self.health.add(clips_saved=1, saves_without_audio=int(missing_audio))
                 message = "Highlight saved to your clip library."
-                if self._expected_audio_missing(saved_clip):
+                if missing_audio:
                     message += " No audio track was saved. Check Recording audio in Settings."
                 self._finish_highlight_notice(notice, "saved", message)
 
@@ -785,11 +786,12 @@ class Engine:
             log(f"Replay file saved, but could not write the library: {exc}")
             detail = "The replay file was saved, but the library could not be updated."
             return {"ok": False, "detail": detail}
-        self.health.add(clips_saved=1)
+        missing_audio = self._expected_audio_missing(clip)
+        self.health.add(clips_saved=1, saves_without_audio=int(missing_audio))
         if (not warning and self.cfg.get("recording.backend") == "builtin"
                 and 0 < clip.duration < requested_seconds - 1):
             warning = f"Saved {clip.duration:g} seconds. The full {requested_seconds:g}-second replay was unavailable."
-        if self._expected_audio_missing(clip):
+        if missing_audio:
             audio_warning = "Replay saved without an audio track. Check Recording audio in Settings."
             warning = f"{warning} {audio_warning}" if warning else audio_warning
         return {"ok": True, "clip_id": clip.id, "warning": warning}

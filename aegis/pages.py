@@ -1198,6 +1198,7 @@ async function loadAppHealth(downloads = false) {
     ['Average capture start', n.capture_ready ? Math.round(n.capture_start_ms / n.capture_ready) + ' ms' : '—'],
     ['Capture errors', n.capture_errors],
     ['Clips saved to library', n.clips_saved],
+    ['Clips missing enabled audio', n.saves_without_audio],
     ['Replay save errors', n.save_errors],
     ['Dropped capture frames', n.frames_output ? n.frames_dropped.toLocaleString() : '—'],
   ];

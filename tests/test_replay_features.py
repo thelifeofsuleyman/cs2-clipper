@@ -112,6 +112,7 @@ def test_short_builtin_replay_reports_saved_duration(cfg, monkeypatch, source):
 
     cfg.set("recording.clip_seconds", 30)
     cfg.set("recording.audio_source", source)
+    cfg.set("metrics.enabled", True)
     engine = Engine(cfg, Catalog())
 
     def save(_, destination, ranges):
@@ -126,4 +127,5 @@ def test_short_builtin_replay_reports_saved_duration(cfg, monkeypatch, source):
     assert engine.replay_receipt["ok"] is True
     assert "Saved 6.5 seconds" in engine.replay_receipt["message"]
     assert ("without an audio track" in engine.replay_receipt["message"]) is (source != "off")
+    assert engine.health.snapshot()["saves_without_audio"] == int(source != "off")
     assert engine.catalog.get(engine.replay_receipt["clip_id"]).duration == 6.5

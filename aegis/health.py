@@ -10,7 +10,8 @@ from .log import log
 
 COUNTERS = (
     "capture_attempts", "capture_ready", "capture_start_ms", "capture_errors",
-    "save_attempts", "saves", "save_ms", "clips_saved", "save_errors", "frames_output", "frames_dropped",
+    "save_attempts", "saves", "save_ms", "clips_saved", "save_errors", "saves_without_audio",
+    "frames_output", "frames_dropped",
 )
 
 
