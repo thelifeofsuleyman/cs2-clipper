@@ -149,3 +149,12 @@ def test_download_count_survives_failed_refresh_without_reusing_update(cfg, monk
     clock[0] += 31
     assert checker.check(manual=True).downloads == 0
     assert checker.cached_downloads() == 0
+
+
+def test_rate_limit_retry_accepts_http_date(monkeypatch):
+    from email.utils import formatdate
+
+    monkeypatch.setattr(update.time, "time", lambda: 1000)
+    assert update._rate_limit_reset({"Retry-After": formatdate(1090, usegmt=True)}) == 1090
+    assert update._rate_limit_reset({"Retry-After": formatdate(900, usegmt=True)}) == 1060
+    assert update._rate_limit_reset({"Retry-After": "invalid"}) == 1060

@@ -22,6 +22,7 @@ import threading
 import time
 import webbrowser
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -177,6 +178,13 @@ def _rate_limit_reset(headers) -> int:
     deadlines = []
     if re.fullmatch(r"[0-9]{1,8}", retry) and int(retry) > 0:
         deadlines.append(now + int(retry))
+    elif retry:
+        try:
+            date = parsedate_to_datetime(retry)
+            if date.tzinfo is not None and date.timestamp() > now:
+                deadlines.append(int(date.timestamp()))
+        except (ValueError, OverflowError, OSError):
+            pass
     if headers.get("X-RateLimit-Remaining") == "0" and re.fullmatch(r"[0-9]{1,12}", reset):
         if int(reset) > now:
             deadlines.append(int(reset))
