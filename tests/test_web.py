@@ -335,3 +335,20 @@ def test_clip_audio_probe_distinguishes_silent_and_unknown(app_client, data_dir,
         clip = engine._catalog_clip(source, 0, "", 0, "")
         listed = next(item for item in client.get("/api/clips").json["clips"] if item["id"] == clip.id)
         assert listed["has_audio"] is expected
+
+
+def test_clip_thumbnail_reuses_private_browser_cache(app_client, data_dir):
+    from aegis import paths
+    from aegis.clips import Clip
+
+    client, _, catalog, _ = app_client
+    url = "/clip/example/thumb"
+    assert client.get(url).cache_control.no_store
+    thumbnail = paths.thumbs_dir() / "example.jpg"
+    thumbnail.write_bytes(b"thumbnail fixture")
+    catalog.add(Clip(id="example", path=str(data_dir / "clip.mp4"), created=1, thumb=thumbnail.name))
+
+    response = client.get(url)
+    assert response.data == b"thumbnail fixture"
+    assert response.cache_control.private and response.cache_control.max_age == 300
+    assert client.get(url, headers={"If-None-Match": response.headers["ETag"]}).status_code == 304

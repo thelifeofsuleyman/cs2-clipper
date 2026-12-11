@@ -486,7 +486,9 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
             root = paths.thumbs_dir().resolve()
             tp = (root / c.thumb).resolve()
             if tp.parent == root and tp.suffix.lower() == ".jpg" and tp.is_file():
-                return send_file(tp, conditional=True, mimetype="image/jpeg")
+                response = send_file(tp, conditional=True, mimetype="image/jpeg")
+                response.headers["Cache-Control"] = "private, max-age=300"
+                return response
         return _placeholder_thumb()
 
     # ───────── montage ─────────
@@ -855,4 +857,4 @@ def _placeholder_thumb() -> Response:
     png = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     )
-    return Response(png, mimetype="image/png")
+    return Response(png, mimetype="image/png", headers={"Cache-Control": "no-store"})
