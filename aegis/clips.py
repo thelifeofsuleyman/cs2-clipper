@@ -251,14 +251,22 @@ class Catalog:
                 raise ValueError("Remove this clip from Favorites before deleting it.")
             path = Path(clip.path)
             shared = any(c.id != clip_id and Path(c.path) == path for c in self._clips.values())
-            if delete_file and not shared:
-                path.unlink(missing_ok=True)
             del self._clips[clip_id]
             try:
                 self._save_locked()
             except OSError:
                 self._clips[clip_id] = clip
                 raise
+            if delete_file and not shared:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    self._clips[clip_id] = clip
+                    try:
+                        self._save_locked()
+                    except OSError as exc:
+                        log(f"Could not restore the clip entry after deletion failed: {exc}")
+                    raise
         if delete_file:
             if clip.thumb:
                 try:

@@ -183,3 +183,22 @@ def test_upload_status_revision_only_changes_after_successful_write(data_dir, mo
         catalog.set_upload_status("clip", "discord", "failed")
     assert catalog.revision == revision
     assert catalog.get("clip").uploads == Catalog().get("clip").uploads == {"discord": "sent"}
+
+
+def test_permanent_delete_keeps_video_when_catalog_write_fails(data_dir, monkeypatch):
+    import pytest
+    from aegis import paths
+
+    catalog = Catalog()
+    video = data_dir / "clip.mp4"
+    video.write_bytes(b"video")
+    catalog.add(Clip(id="clip", path=str(video), created=1, deleted=True))
+
+    def fail(*args):
+        raise OSError("catalog unavailable")
+
+    monkeypatch.setattr(paths, "atomic_write_text", fail)
+    with pytest.raises(OSError, match="catalog unavailable"):
+        catalog.remove("clip", delete_file=True, from_trash=True)
+    assert video.read_bytes() == b"video"
+    assert catalog.get("clip", include_deleted=True).deleted
