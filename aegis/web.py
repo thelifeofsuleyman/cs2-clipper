@@ -376,9 +376,10 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         revision, jobs = exports.snapshot(since)
         if since is None:
             return jsonify(jobs=jobs)
+        zip_available = engine.can_batch_export()
         if jobs is None:
-            return jsonify(unchanged=True)
-        return jsonify(revision=revision, jobs=jobs)
+            return jsonify(unchanged=True, zip_available=zip_available)
+        return jsonify(revision=revision, jobs=jobs, zip_available=zip_available)
 
     @app.post("/api/batch-exports")
     def api_queue_exports():

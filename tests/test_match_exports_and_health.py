@@ -56,13 +56,13 @@ def test_batch_starts_after_gameover_and_exports_individual_files(app_client, da
     url = "/api/batch-exports"
     initial = client.get(url, query_string={"since": ""}).json
     assert initial["jobs"] == []
-    assert client.get(url, query_string={"since": initial["revision"]}).json == {"unchanged": True}
+    assert client.get(url, query_string={"since": initial["revision"]}).json == {"unchanged": True, "zip_available": False}
     queued = client.post(url, json={"clip_ids": ["one", "two"], "max_mb": 10})
     assert queued.status_code == 202
     job_id = queued.json["job"]["id"]
     waiting = client.get(url, query_string={"since": initial["revision"]}).json
     assert waiting["jobs"][0]["id"] == job_id
-    assert client.get(url, query_string={"since": waiting["revision"]}).json == {"unchanged": True}
+    assert client.get(url, query_string={"since": waiting["revision"]}).json == {"unchanged": True, "zip_available": False}
     assert client.get(f"/exports/{job_id}/0").status_code == 404
     assert [item["state"] for item in client.get("/api/batch-exports").json["jobs"][0]["items"]] == [
         "queued", "queued",
@@ -92,6 +92,7 @@ def test_batch_starts_after_gameover_and_exports_individual_files(app_client, da
         assert [archive.read(name) for name in archive.namelist()] == [b"small video", b"fitted video"]
     bundle.close()
     ready = client.get(url, query_string={"since": waiting["revision"]}).json
+    assert ready["zip_available"] is True
     assert [item["state"] for item in ready["jobs"][0]["items"]] == ["ready", "ready"]
     assert client.delete(f"/api/batch-exports/{job_id}").status_code == 200
     assert client.get(url, query_string={"since": ready["revision"]}).json["jobs"] == []

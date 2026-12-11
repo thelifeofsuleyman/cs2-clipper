@@ -222,7 +222,11 @@ button[aria-busy=true]{cursor:progress}
 
 DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
-<title>RoundLatch</title><style>%CSS%</style></head><body>
+<title>RoundLatch</title><style>%CSS%
+#batchJobs [data-zip-wait]{display:none}
+#batchJobs[data-zip-available="false"] [data-batch-zip]{display:none}
+#batchJobs[data-zip-available="false"] [data-zip-wait]{display:inline}
+</style></head><body>
 <div class=desktop>
 <aside class=rail>
   <div class=brand>%BRAND_LOGO% RoundLatch</div>
@@ -962,6 +966,7 @@ async function loadBatchJobs(force = false) {
   }
   if (seq !== batchRequest || data.error) return;
   const panel = $('#batchJobs');
+  panel.dataset.zipAvailable = data.zip_available;
   if (data.unchanged) {
     panel.hidden = !exportsPage() || !panel.childElementCount;
     return;
@@ -980,7 +985,7 @@ async function loadBatchJobs(force = false) {
       return '<li>' + name + ' <span>· ' + escape(item.error || labels[item.state]) + '</span></li>';
     }).join('');
     const zip = job.items.length > 1 && job.items.every(item => item.state === 'ready') ?
-      '<a class=settings-link download href="/exports/' + id + '/zip">Download batch ZIP</a>' : '';
+      '<a class=settings-link download data-batch-zip href="/exports/' + id + '/zip">Download batch ZIP</a><span data-zip-wait>Batch ZIP available during a break in CS2.</span>' : '';
     return '<div class=batch-job><div><strong>' + job.max_mb + ' MB per clip</strong><ul>' + rows + '</ul>' + zip +
       '</div><button data-remove-batch="' + id + '"' +
       (job.items.some(item => item.state === 'working') ? ' disabled' : '') + '>Remove batch</button></div>';
