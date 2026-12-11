@@ -124,7 +124,7 @@ def test_library_backup_restores_metadata_and_optional_videos(monkeypatch, data_
     video = data_dir / "source.mp4"
     video.write_bytes(b"fixture")
     catalog.add(Clip(id="clip", path=str(video), created=1, title="Premier ace", favorite=True,
-                     tags=["Mirage"], collections=["Premier wins"]))
+                     tags=["Mirage"], collections=["Premier wins"], has_audio=False))
     archive = data_dir / "roundlatch.zip"
     assert library_backup.create_backup(catalog, archive, include_videos) == {
         "clips": 1, "videos": int(include_videos),
@@ -141,6 +141,7 @@ def test_library_backup_restores_metadata_and_optional_videos(monkeypatch, data_
     assert summary == {"clips": 1, "videos": int(include_videos), "missing": int(not include_videos)}
     clip = Catalog().get("clip")
     assert (clip.title, clip.favorite, clip.tags, clip.collections) == ("Premier ace", True, ["Mirage"], ["Premier wins"])
+    assert clip.has_audio is False
     if include_videos:
         assert Path(clip.path).read_bytes() == b"fixture"
         assert library_backup.restore_backup(target, archive, restored, budget=1000)["videos"] == 0

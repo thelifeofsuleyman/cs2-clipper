@@ -320,3 +320,18 @@ def test_library_poll_tracks_edits_and_external_files(app_client, data_dir, monk
     clock.now += 30
     assert poll(updated["revision"])["clips"][0]["missing"]
     assert client.get("/api/clips").get_json()["clips"][0]["missing"]
+
+
+def test_clip_audio_probe_distinguishes_silent_and_unknown(app_client, data_dir, monkeypatch):
+    from aegis import media
+
+    client, _, _, engine = app_client
+    source = data_dir / "test.mp4"
+    source.write_bytes(b"fixture")
+    monkeypatch.setattr(media, "resolve_ffmpeg", lambda _: "ffmpeg")
+    monkeypatch.setattr(media, "make_thumbnail", lambda *_: None)
+    for duration, audio, expected in ((2, False, False), (2, True, True), (0, False, None)):
+        monkeypatch.setattr(media, "stream_info", lambda *_: (duration, audio))
+        clip = engine._catalog_clip(source, 0, "", 0, "")
+        listed = next(item for item in client.get("/api/clips").json["clips"] if item["id"] == clip.id)
+        assert listed["has_audio"] is expected
