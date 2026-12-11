@@ -175,6 +175,10 @@ def test_upload_status_revision_only_changes_after_successful_write(data_dir, mo
 
     monkeypatch.setattr(paths, "atomic_write_text", fail)
     catalog.set_upload_status("clip", "discord", "sent")
+    assert catalog.update("clip", favorite=False).favorite is False
+    with pytest.raises(OSError, match="disk unavailable"):
+        catalog.update("clip", favorite=True)
+    assert catalog.get("clip").favorite is False
     with pytest.raises(OSError, match="disk unavailable"):
         catalog.set_upload_status("clip", "discord", "failed")
     assert catalog.revision == revision

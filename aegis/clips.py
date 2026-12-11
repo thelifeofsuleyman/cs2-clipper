@@ -185,6 +185,8 @@ class Catalog:
             if c is None or c.deleted:
                 return None
             updated = replace(c, **{key: value for key, value in fields.items() if key in Clip.__dataclass_fields__})
+            if updated == c:
+                return c
             self._clips[clip_id] = updated
             try:
                 self._save_locked()
