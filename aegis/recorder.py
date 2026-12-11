@@ -942,28 +942,45 @@ def _process_running(name: str) -> bool:
 def _wait_for_new_clip(replay_dir: Path, timeout: float, requested_at: float) -> Path | None:
     """Wait for a new OBS file to stop changing before opening it."""
     deadline = time.monotonic() + timeout
+    candidate = None
     previous = None
     while time.monotonic() < deadline:
-        latest = None
-        try:
-            with os.scandir(replay_dir) as files:
-                for entry in files:
-                    if Path(entry.name).suffix.lower() not in (".mp4", ".mkv", ".mov"):
-                        continue
-                    try:
-                        stats = entry.stat()
-                        if (stats.st_mtime >= requested_at and entry.is_file()
-                                and (latest is None or stats.st_mtime_ns > latest[0])):
-                            latest = (stats.st_mtime_ns, stats.st_size, entry.path)
-                    except FileNotFoundError:
-                        continue
-        except OSError as exc:
-            log(f"Could not read the OBS replay folder: {exc}")
-            return None
-        if latest is not None and latest[1] > 0 and latest == previous:
-            return Path(latest[2])
-        previous = latest
+        if candidate is None:
+            try:
+                candidate = _latest_obs_file(replay_dir, requested_at)
+            except OSError as exc:
+                log(f"Could not read the OBS replay folder: {exc}")
+                return None
+        if candidate is not None:
+            try:
+                stats = candidate.stat()
+            except FileNotFoundError:
+                candidate, previous = None, None
+            except OSError as exc:
+                log(f"Could not read the OBS replay file: {exc}")
+                return None
+            else:
+                signature = stats.st_size, stats.st_mtime_ns
+                if stats.st_size > 0 and signature == previous:
+                    return candidate
+                previous = signature
         remaining = deadline - time.monotonic()
         if remaining > 0:
             time.sleep(min(0.5, remaining))
     return None
+
+
+def _latest_obs_file(replay_dir: Path, requested_at: float) -> Path | None:
+    latest = None
+    newest = 0
+    with os.scandir(replay_dir) as files:
+        for entry in files:
+            if Path(entry.name).suffix.lower() not in (".mp4", ".mkv", ".mov"):
+                continue
+            try:
+                stats = entry.stat()
+                if stats.st_mtime >= requested_at and stats.st_mtime_ns > newest and entry.is_file():
+                    latest, newest = Path(entry.path), stats.st_mtime_ns
+            except FileNotFoundError:
+                continue
+    return latest
