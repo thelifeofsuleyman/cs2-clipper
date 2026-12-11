@@ -415,7 +415,7 @@ class Engine:
         if saved:
             notice, generated, clip, limit = saved
             try:
-                self._publish_clip(*clip, generated=generated, limit=limit)
+                saved_clip = self._publish_clip(*clip, generated=generated, limit=limit)
             except ClipBudgetFull as exc:
                 self._finish_highlight_notice(notice, "skipped", str(exc))
             except HighlightNotKept:
@@ -427,7 +427,10 @@ class Engine:
                                               "The highlight could not be added to the library. Check Activity.")
             else:
                 self.health.add(clips_saved=1)
-                self._finish_highlight_notice(notice, "saved", "Highlight saved to your clip library.")
+                message = "Highlight saved to your clip library."
+                if self._expected_audio_missing(saved_clip):
+                    message += " No audio track was saved. Check Recording audio in Settings."
+                self._finish_highlight_notice(notice, "saved", message)
 
     def _finish_highlight_notice(self, previous: dict | None, state: str, message: str) -> None:
         with self._lock:
@@ -528,7 +531,7 @@ class Engine:
 
     def _publish_clip(self, clip_path: Path, kills: int, map_name: str, round_n: int,
                       side: str, steam_name: str, steam_id: str, metadata: dict,
-                      *, generated=False, limit: int | None = None) -> None:
+                      *, generated=False, limit: int | None = None) -> Clip:
         # Produce a share-ready version (intro card + fades); fall back to raw.
         produced = clip_path
         try:
@@ -559,11 +562,16 @@ class Engine:
             raise
         caption = format_caption(kills, map_name, round_n, side)
         if limit:
-            return  # Ranked highlights can be shared manually while the ranking is changing.
+            return clip  # Ranked highlights can be shared manually while the ranking is changing.
         try:
             self.fan_out(clip, caption, automatic=True)
         except Exception as exc:
             log(f"Could not share the saved highlight: {exc}")
+        return clip
+
+    def _expected_audio_missing(self, clip: Clip) -> bool:
+        return (clip.has_audio is False and self.cfg.get("recording.backend") == "builtin"
+                and self.cfg.audio_source() != "off")
 
     def _finalize_clip(self, src: Path, map_name: str, kills: int) -> Path:
         """Move the clip to a unique name, preserving its container extension."""
@@ -781,8 +789,7 @@ class Engine:
         if (not warning and self.cfg.get("recording.backend") == "builtin"
                 and 0 < clip.duration < requested_seconds - 1):
             warning = f"Saved {clip.duration:g} seconds. The full {requested_seconds:g}-second replay was unavailable."
-        if (self.cfg.get("recording.backend") == "builtin" and self.cfg.audio_source() != "off"
-                and clip.has_audio is False):
+        if self._expected_audio_missing(clip):
             audio_warning = "Replay saved without an audio track. Check Recording audio in Settings."
             warning = f"{warning} {audio_warning}" if warning else audio_warning
         return {"ok": True, "clip_id": clip.id, "warning": warning}
