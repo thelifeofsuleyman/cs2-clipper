@@ -781,6 +781,10 @@ class Engine:
         if (not warning and self.cfg.get("recording.backend") == "builtin"
                 and 0 < clip.duration < requested_seconds - 1):
             warning = f"Saved {clip.duration:g} seconds. The full {requested_seconds:g}-second replay was unavailable."
+        if (self.cfg.get("recording.backend") == "builtin" and self.cfg.audio_source() != "off"
+                and clip.has_audio is False):
+            audio_warning = "Replay saved without an audio track. Check Recording audio in Settings."
+            warning = f"{warning} {audio_warning}" if warning else audio_warning
         return {"ok": True, "clip_id": clip.id, "warning": warning}
 
     def save_shortcut_replay(self) -> None:

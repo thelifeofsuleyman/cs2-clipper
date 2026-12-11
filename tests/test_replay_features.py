@@ -106,10 +106,12 @@ def test_audio_source_preserves_legacy_opt_in_and_rejects_unknown_sources(app_cl
     assert cfg.audio_source() == "off"
 
 
-def test_short_builtin_replay_reports_saved_duration(cfg, monkeypatch):
+@pytest.mark.parametrize("source", ["off", "cs2"])
+def test_short_builtin_replay_reports_saved_duration(cfg, monkeypatch, source):
     from aegis import media
 
     cfg.set("recording.clip_seconds", 30)
+    cfg.set("recording.audio_source", source)
     engine = Engine(cfg, Catalog())
 
     def save(_, destination, ranges):
@@ -118,9 +120,10 @@ def test_short_builtin_replay_reports_saved_duration(cfg, monkeypatch):
 
     engine.recorder = SimpleNamespace(save=save)
     monkeypatch.setattr(media, "resolve_ffmpeg", lambda _: "ffmpeg")
-    monkeypatch.setattr(media, "stream_info", lambda *_: (6.5, True))
+    monkeypatch.setattr(media, "stream_info", lambda *_: (6.5, False))
     monkeypatch.setattr(media, "make_thumbnail", lambda *_: None)
     engine.save_shortcut_replay()
     assert engine.replay_receipt["ok"] is True
     assert "Saved 6.5 seconds" in engine.replay_receipt["message"]
+    assert ("without an audio track" in engine.replay_receipt["message"]) is (source != "off")
     assert engine.catalog.get(engine.replay_receipt["clip_id"]).duration == 6.5
