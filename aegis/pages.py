@@ -508,7 +508,9 @@ async function loadStatus() {
     waiting_game: ['Waiting for CS2', 'Open Counter-Strike 2 to start the rolling replay buffer.'],
     starting: ['Starting capture', 'RoundLatch is preparing the replay buffer.'],
     error: ['Capture unavailable', rec.detail || 'Open Activity to see recording errors.'],
-    idle: ['Capture idle', rec.backend === 'obs' ? 'Start the Replay Buffer in OBS.' : 'Open CS2 or check capture settings.']
+    idle: rec.backend !== 'obs' ? ['Capture idle', 'Open CS2 or check capture settings.'] :
+      rec.obs_connected === false ? ['Waiting for OBS', 'Open OBS and check its WebSocket server, port, and password.'] :
+      ['OBS Replay Buffer is off', 'Start the Replay Buffer in OBS to save replays.']
   };
   const retained = s.replay_available && !s.capturing;
   const status = s.error ? ['RoundLatch disconnected', s.error] : retained
