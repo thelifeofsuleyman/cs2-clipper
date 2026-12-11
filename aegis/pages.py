@@ -351,7 +351,9 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <button class=btn-icon id=modalClose aria-label="Close video"><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <video id=player controls playsinline></video>
-  <p class=player-error id=playerAudioNotice hidden>This clip has no audio track.</p>
+  <p class=player-error id=playerAudioNotice hidden>This clip has no audio track.
+    <a class=settings-link href="/setup#recording">Recording settings</a>
+  </p>
   <p class=player-error id=playerError hidden>Could not play this video. It may have moved or use an unsupported format.</p>
   <div class=kill-timeline id=killTimeline hidden><span id=killTimelineLabel>Jump to a kill</span>
     <div class=kill-track id=killTrack role=group aria-labelledby=killTimelineLabel></div>
