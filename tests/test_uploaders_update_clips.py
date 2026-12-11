@@ -202,3 +202,30 @@ def test_permanent_delete_keeps_video_when_catalog_write_fails(data_dir, monkeyp
         catalog.remove("clip", delete_file=True, from_trash=True)
     assert video.read_bytes() == b"video"
     assert catalog.get("clip", include_deleted=True).deleted
+
+
+def test_permanent_delete_restores_entry_when_video_is_locked(data_dir, monkeypatch):
+    import pytest
+
+    catalog = Catalog()
+    video = data_dir / "clip.mp4"
+    video.write_bytes(b"video")
+    catalog.add(Clip(id="clip", path=str(video), created=1, deleted=True))
+    unlink = Path.unlink
+
+    def locked(path, *args, **kwargs):
+        if path == video:
+            raise PermissionError("video is in use")
+        return unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", locked)
+        with pytest.raises(PermissionError, match="video is in use"):
+            catalog.remove("clip", delete_file=True, from_trash=True)
+
+    restarted = Catalog()
+    assert restarted.get("clip", include_deleted=True).deleted
+    assert video.read_bytes() == b"video"
+    assert restarted.remove("clip", delete_file=True, from_trash=True)
+    assert not video.exists()
+    assert Catalog().get("clip", include_deleted=True) is None
