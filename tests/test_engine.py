@@ -2,6 +2,8 @@ import time
 from types import SimpleNamespace
 from pathlib import Path
 
+import pytest
+
 from aegis.clips import Catalog, Clip
 from aegis.engine import Engine, format_caption
 from aegis.uploaders.base import UploadResult
@@ -239,7 +241,12 @@ def test_merge_round_clips_keeps_originals_and_sums_kills(cfg, data_dir, monkeyp
     assert all(source.read_bytes() == b"source" for source in sources)
 
 
-def test_game_exit_saves_pending_round_and_retry_updates_notice(cfg, monkeypatch):
+@pytest.mark.parametrize("audio_source", ["off", "cs2"])
+def test_game_exit_saves_pending_round_and_retry_updates_notice(cfg, monkeypatch, audio_source):
+    cfg.set("recording.audio_source", audio_source)
+    monkeypatch.setattr("aegis.engine.media.resolve_ffmpeg", lambda *_: "ffmpeg")
+    monkeypatch.setattr("aegis.engine.media.stream_info", lambda *_: (6, False))
+    monkeypatch.setattr("aegis.engine.media.make_thumbnail", lambda *_: None)
     engine = Engine(cfg, Catalog())
     exited = engine.recorder._on_game_exit
     engine.recorder = FakeRecorder()
@@ -261,6 +268,8 @@ def test_game_exit_saves_pending_round_and_retry_updates_notice(cfg, monkeypatch
     failed = engine.status()["highlight_notice"]
     assert failed["state"] == "failed"
     timers[2].function()
-    assert engine.status()["highlight_notice"]["state"] == "saved"
+    saved = engine.status()["highlight_notice"]
+    assert saved["state"] == "saved"
+    assert ("No audio track" in saved["message"]) is (audio_source == "cs2")
     assert failed["state"] == "failed"
     assert len(engine.catalog.list()) == 1
