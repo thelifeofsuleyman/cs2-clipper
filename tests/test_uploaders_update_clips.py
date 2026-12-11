@@ -237,15 +237,18 @@ def test_catalog_keeps_valid_clips_and_preserves_unreadable_rows(data_dir):
 
     file = paths.catalog_file()
     broken = {"unrecognized": "data worth keeping"}
+    bad_date = {"id": "bad-date", "path": str(data_dir / "bad.mp4"), "created": "yesterday"}
     file.write_text(json.dumps([
         {"id": "first", "path": str(data_dir / "first.mp4"), "created": 1},
         broken,
+        bad_date,
         {"id": "last", "path": str(data_dir / "last.mp4"), "created": 2},
     ]), encoding="utf8")
     catalog = Catalog()
     assert [clip.id for clip in catalog.list()] == ["last", "first"]
     catalog.update("first", favorite=True)
-    assert broken in json.loads(file.read_text(encoding="utf8"))
+    saved = json.loads(file.read_text(encoding="utf8"))
+    assert broken in saved and bad_date in saved
     assert Catalog().get("first").favorite
     assert Catalog().get("last") is not None
 

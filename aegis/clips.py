@@ -9,6 +9,7 @@ a single lock guards concurrent access from the engine thread and web requests.
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import threading
 from uuid import uuid4
@@ -91,10 +92,11 @@ class Catalog:
         for record in raw:
             try:
                 clip = Clip(**record)
-                if not isinstance(clip.id, str) or not isinstance(clip.path, str):
-                    raise ValueError("invalid clip ID or path")
+                if (not isinstance(clip.id, str) or not isinstance(clip.path, str)
+                        or type(clip.created) not in (int, float) or not math.isfinite(clip.created)):
+                    raise ValueError("invalid clip ID, path, or timestamp")
                 self._clips[clip.id] = clip
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 self._unreadable_records.append(record)
         if self._unreadable_records:
             log(f"Skipped {len(self._unreadable_records)} unreadable clip records. Their data was kept.")
