@@ -724,7 +724,8 @@ class Engine:
         try:
             self._check_clip_budget()
             out = self.clips_dir() / f"replay_{uuid.uuid4().hex[:10]}.mp4"
-            captured, spans = self._record_replay(float(self.cfg.get("recording.clip_seconds", 30)), out)
+            requested_seconds = float(self.cfg.get("recording.clip_seconds", 30))
+            captured, spans = self._record_replay(requested_seconds, out)
         except ClipBudgetFull as exc:
             return {"ok": False, "detail": str(exc)}
         except OSError as exc:
@@ -777,6 +778,9 @@ class Engine:
             detail = "The replay file was saved, but the library could not be updated."
             return {"ok": False, "detail": detail}
         self.health.add(clips_saved=1)
+        if (not warning and self.cfg.get("recording.backend") == "builtin"
+                and 0 < clip.duration < requested_seconds - 1):
+            warning = f"Saved {clip.duration:g} seconds. The full {requested_seconds:g}-second replay was unavailable."
         return {"ok": True, "clip_id": clip.id, "warning": warning}
 
     def save_shortcut_replay(self) -> None:

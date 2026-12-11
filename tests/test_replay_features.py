@@ -104,3 +104,23 @@ def test_audio_source_preserves_legacy_opt_in_and_rejects_unknown_sources(app_cl
     assert cfg.audio_source() == "cs2"
     cfg.set("recording.audio_source", "off")
     assert cfg.audio_source() == "off"
+
+
+def test_short_builtin_replay_reports_saved_duration(cfg, monkeypatch):
+    from aegis import media
+
+    cfg.set("recording.clip_seconds", 30)
+    engine = Engine(cfg, Catalog())
+
+    def save(_, destination, ranges):
+        destination.write_bytes(b"clip")
+        return destination
+
+    engine.recorder = SimpleNamespace(save=save)
+    monkeypatch.setattr(media, "resolve_ffmpeg", lambda _: "ffmpeg")
+    monkeypatch.setattr(media, "stream_info", lambda *_: (6.5, True))
+    monkeypatch.setattr(media, "make_thumbnail", lambda *_: None)
+    engine.save_shortcut_replay()
+    assert engine.replay_receipt["ok"] is True
+    assert "Saved 6.5 seconds" in engine.replay_receipt["message"]
+    assert engine.catalog.get(engine.replay_receipt["clip_id"]).duration == 6.5
