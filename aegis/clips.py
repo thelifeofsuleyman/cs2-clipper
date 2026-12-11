@@ -50,6 +50,7 @@ class Clip:
     favorite: bool = False
     size_mb: float = 0.0
     duration: float = 0.0
+    has_audio: bool | None = None
     thumb: str = ""                       # thumbnail filename under thumbs_dir
     uploads: dict[str, str] = field(default_factory=dict)  # target -> "ok"|"error: .."
     match_id: str = ""

@@ -773,7 +773,7 @@ def _clip_json(c) -> dict:
     return {
         "id": c.id, "title": c.title, "kills": c.kills, "map": c.map_name,
         "round": c.round_n, "side": c.side, "tags": c.tags, "favorite": c.favorite,
-        "size_mb": c.size_mb, "duration": c.duration, "created": c.created,
+        "size_mb": c.size_mb, "duration": c.duration, "has_audio": c.has_audio, "created": c.created,
         "size_bytes": size, "uploads": c.uploads, "missing": size is None,
         "match_id": c.match_id, "match_mode": c.match_mode, "match_started": c.match_started,
         "kill_markers": c.kill_markers,

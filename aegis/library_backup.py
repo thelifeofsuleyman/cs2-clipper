@@ -42,6 +42,7 @@ def create_backup(catalog: Catalog, destination: Path, include_videos: bool) -> 
                 for index, clip in enumerate(clips):
                     source = Path(clip.path)
                     item = {key: deepcopy(getattr(clip, key)) for key in _FIELDS}
+                    item["has_audio"] = clip.has_audio
                     item["filename"] = source.name if source.suffix.lower() in VIDEO_SUFFIXES else f"clip-{index}.mp4"
                     if include_videos and source.is_file() and source.suffix.lower() in VIDEO_SUFFIXES:
                         item["video"] = f"videos/{index}{source.suffix.lower()}"
@@ -67,6 +68,9 @@ def _metadata(item: dict, index: int) -> tuple[dict, str, str | None]:
     if not isinstance(item, dict) or any(key not in item for key in _FIELDS):
         raise ValueError("This backup is missing clip metadata.")
     record = {key: item[key] for key in _FIELDS}
+    has_audio = item.get("has_audio")
+    if type(has_audio) is bool:
+        record["has_audio"] = has_audio
     filename = item.get("filename")
     video = item.get("video")
     if (not isinstance(filename, str) or len(filename) > 240 or _INVALID_NAME.search(filename)

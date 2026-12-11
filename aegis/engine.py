@@ -598,7 +598,7 @@ class Engine:
         stats = path.stat()
         cid = f"{int(stats.st_mtime)}_{uuid.uuid4().hex[:6]}"
         ffmpeg = media.resolve_ffmpeg(self.cfg.get("ffmpeg_path", ""))
-        duration = media.probe_duration(ffmpeg, path) if ffmpeg else 0.0
+        duration, has_audio = media.stream_info(ffmpeg, path) if ffmpeg else (0.0, False)
         thumb = media.make_thumbnail(ffmpeg, path, cid, duration)
         clip = Clip(
             id=cid,
@@ -612,6 +612,7 @@ class Engine:
             tags=tags if tags is not None else [],
             size_mb=round(stats.st_size / (1024 * 1024), 1),
             duration=round(duration, 1),
+            has_audio=has_audio if has_audio or duration > 0 else None,
             thumb=thumb.name if thumb else "",
             **(metadata or {}),
         )
