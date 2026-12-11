@@ -639,7 +639,7 @@ async function loadClips(force = false) {
 }
 
 const clipSearchText = new WeakMap();
-function matchesClipSearch(clip, query) {
+function matchesClipSearch(clip, terms) {
   let text = clipSearchText.get(clip);
   if (text === undefined) {
     const round = clip.round ? 'round ' + clip.round : '';
@@ -647,13 +647,14 @@ function matchesClipSearch(clip, query) {
       ...(Array.isArray(clip.tags) ? clip.tags : []), ...(clip.collections || [])].join(' ').toLowerCase();
     clipSearchText.set(clip, text);
   }
-  return text.includes(query);
+  return terms.every(term => text.includes(term));
 }
 
 let clipSearchTimer;
 function renderClips() {
   clearTimeout(clipSearchTimer);
   const query = $('#clipSearch').value.trim().toLowerCase();
+  const terms = query ? query.split(/\s+/) : [];
   const filter = $('#clipFilter').value;
   const favorites = activePage === 'favorites';
   const matches = activePage === 'matches';
@@ -677,7 +678,7 @@ function renderClips() {
       (filter === 'missing' && c.missing) ||
       (filter === 'manual' && (tags.includes('manual-replay') || c.title === 'Manual replay'));
     return included &&
-      (!query || matchesClipSearch(c, query));
+      (!terms.length || matchesClipSearch(c, terms));
   });
   $('#selectCollection').disabled = !scope.some(c => !c.missing);
   const sort = $('#clipSort').value;
