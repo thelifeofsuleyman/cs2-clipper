@@ -94,6 +94,12 @@ def test_batch_starts_after_gameover_and_exports_individual_files(app_client, da
     ready = client.get(url, query_string={"since": waiting["revision"]}).json
     assert ready["zip_available"] is True
     assert [item["state"] for item in ready["jobs"][0]["items"]] == ["ready", "ready"]
+    since_ready = {"since": ready["revision"]}
+    for phase, available in (("live", False), ("gameover", True)):
+        engine.handle_payload({"provider": {"steamid": "owner"}, "map": {"phase": phase}})
+        assert client.get(url, query_string=since_ready).json == {
+            "unchanged": True, "zip_available": available,
+        }
     assert client.delete(f"/api/batch-exports/{job_id}").status_code == 200
     assert client.get(url, query_string={"since": ready["revision"]}).json["jobs"] == []
     assert large.stat().st_size == 10_000_001 and small.read_bytes() == b"small video"
