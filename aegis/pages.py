@@ -302,7 +302,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <span class=library-count id=clipCount></span>
       <div class=library-tools>
         <label class=search>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
-        <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
+        <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button id=selectCollection hidden>Select for export</button>
         <select id=clipSort aria-label="Sort clips"><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
@@ -657,6 +657,7 @@ function renderClips() {
       (filter === 'test' && tags.includes('test')) ||
       (filter === 'multi' && c.kills >= 2) ||
       (filter === 'ace' && c.kills >= 5) ||
+      (filter === 'no-audio' && c.has_audio === false) ||
       (filter === 'missing' && c.missing) ||
       (filter === 'manual' && (tags.includes('manual-replay') || c.title === 'Manual replay'));
     return included &&
