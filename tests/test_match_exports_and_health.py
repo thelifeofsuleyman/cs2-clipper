@@ -133,6 +133,10 @@ def test_health_counts_start_disabled_and_report_only_opted_in_counters(app_clie
     restarted = HealthMetrics(cfg).snapshot()
     assert restarted["capture_start_ms"] == 1200
     assert restarted["saves_without_audio"] == 1
+    monkeypatch.setattr(update.ReleaseChecker, "check", lambda *_a, **_k: update.ReleaseCheck(
+        error="GitHub rate limit reached.", retry_at=2000,
+    ))
+    assert client.get("/api/app-health?downloads=1").json["retry_at"] == 2000
     assert client.post("/api/config", json={"metrics": {"enabled": False}}).status_code == 200
     assert client.get("/api/app-health?downloads=1").json["counts"] == {}
 

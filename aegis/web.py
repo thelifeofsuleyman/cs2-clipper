@@ -160,9 +160,10 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         enabled = engine.health.enabled
         downloads = release_checker.cached_downloads()
         error = ""
+        retry_at = None
         if request.args.get("downloads") == "1":
             result = release_checker.check(manual=True)
-            error = result.error
+            error, retry_at = result.error, result.retry_at
             downloads = result.downloads
             if downloads is None and error:
                 downloads = release_checker.cached_downloads()
@@ -171,7 +172,8 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         counts = engine.health.snapshot()
         if enabled and downloads is not None:
             counts["latest_release_downloads"] = downloads
-        return jsonify(enabled=enabled, counts=counts, latest_release_downloads=downloads, download_error=error)
+        return jsonify(enabled=enabled, counts=counts, latest_release_downloads=downloads,
+                       download_error=error, retry_at=retry_at)
 
     @app.post("/api/quit")
     def api_quit():

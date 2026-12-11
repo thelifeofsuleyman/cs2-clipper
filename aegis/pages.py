@@ -1188,7 +1188,8 @@ async function loadAppHealth(downloads = false) {
   $('#healthReport').hidden = !data.enabled;
   const total = data.latest_release_downloads;
   $('#downloadCount').textContent = total == null ? '—' : total.toLocaleString();
-  if (downloads) $('#healthMessage').textContent = data.download_error ||
+  if (downloads) $('#healthMessage').textContent = data.download_error ?
+    data.download_error + formatRetryTime(data.retry_at) :
     (total == null ? 'GitHub did not report a download count.' : 'Download count refreshed.');
   healthCounts = data.counts || {};
   if (!data.enabled) return;
@@ -1400,12 +1401,15 @@ function showUpdate(r) {
   $('#upNotes').textContent = r.update.notes ? ' · ' + r.update.notes.split('\\n')[0].slice(0, 96) : '';
   $('#updateBanner').style.display = 'flex';
 }
+function formatRetryTime(timestamp) {
+  return timestamp ? ' Try after ' + new Date(timestamp * 1000).toLocaleString(
+    [], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '.' : '';
+}
 async function checkUpdate(manual = false) {
   const r = await api('/api/update/check' + (manual ? '?manual=1' : ''));
   if (r.update) showUpdate(r);
   if (manual) {
-    const retry = r.retry_at ? ' Try after ' + new Date(r.retry_at * 1000).toLocaleTimeString(
-      [], {hour:'numeric', minute:'2-digit'}) + '.' : '';
+    const retry = formatRetryTime(r.retry_at);
     $('#updStatus').textContent = r.error ? r.error + retry :
       (r.update ? 'Update available' : 'You’re on the latest version');
   }
