@@ -638,6 +638,18 @@ async function loadClips(force = false) {
   renderClips();
 }
 
+const clipSearchText = new WeakMap();
+function matchesClipSearch(clip, query) {
+  let text = clipSearchText.get(clip);
+  if (text === undefined) {
+    const round = clip.round ? 'round ' + clip.round : '';
+    text = [clip.title, clip.map, clip.match_mode, round, clip.kills + 'K',
+      ...(Array.isArray(clip.tags) ? clip.tags : []), ...(clip.collections || [])].join(' ').toLowerCase();
+    clipSearchText.set(clip, text);
+  }
+  return text.includes(query);
+}
+
 function renderClips() {
   const query = $('#clipSearch').value.trim().toLowerCase();
   const filter = $('#clipFilter').value;
@@ -663,7 +675,7 @@ function renderClips() {
       (filter === 'missing' && c.missing) ||
       (filter === 'manual' && (tags.includes('manual-replay') || c.title === 'Manual replay'));
     return included &&
-      (!query || [c.title, c.map, c.match_mode, c.round ? 'round ' + c.round : '', c.kills + 'K', ...tags, ...(c.collections || [])].join(' ').toLowerCase().includes(query));
+      (!query || matchesClipSearch(c, query));
   });
   $('#selectCollection').disabled = !scope.some(c => !c.missing);
   const sort = $('#clipSort').value;
@@ -840,7 +852,10 @@ function bindCard(card) {
     if (r.error) { title.textContent = title.dataset.title; toast(r.error); }
     else {
       const clip = library.find(c => c.id === id);
-      if (clip) clip.title = r.title;
+      if (clip) {
+        clip.title = r.title;
+        clipSearchText.delete(clip);
+      }
       title.textContent = title.dataset.title = r.title || 'Untitled';
     }
   };
