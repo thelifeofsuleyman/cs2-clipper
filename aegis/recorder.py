@@ -940,25 +940,30 @@ def _process_running(name: str) -> bool:
 
 
 def _wait_for_new_clip(replay_dir: Path, timeout: float, requested_at: float) -> Path | None:
-    """Poll an OBS output dir for a freshly written video (OBS backend)."""
-    start = time.time()
-    while time.time() < start + timeout:
-        time.sleep(0.5)
+    """Wait for a new OBS file to stop changing before opening it."""
+    deadline = time.monotonic() + timeout
+    previous = None
+    while time.monotonic() < deadline:
+        latest = None
         try:
-            cands = [f for f in replay_dir.iterdir()
-                     if f.is_file() and f.suffix.lower() in (".mp4", ".mkv", ".mov")
-                     and f.stat().st_mtime >= requested_at]
-        except FileNotFoundError:
-            log(f"OBS replay dir not found: {replay_dir}")
+            with os.scandir(replay_dir) as files:
+                for entry in files:
+                    if Path(entry.name).suffix.lower() not in (".mp4", ".mkv", ".mov"):
+                        continue
+                    try:
+                        stats = entry.stat()
+                        if (stats.st_mtime >= requested_at and entry.is_file()
+                                and (latest is None or stats.st_mtime_ns > latest[0])):
+                            latest = (stats.st_mtime_ns, stats.st_size, entry.path)
+                    except FileNotFoundError:
+                        continue
+        except OSError as exc:
+            log(f"Could not read the OBS replay folder: {exc}")
             return None
-        if cands:
-            latest = max(cands, key=lambda f: f.stat().st_mtime)
-            prev = -1
-            for _ in range(12):
-                size = latest.stat().st_size
-                if size > 0 and size == prev:
-                    return latest
-                prev = size
-                time.sleep(0.3)
-            return latest
+        if latest is not None and latest[1] > 0 and latest == previous:
+            return Path(latest[2])
+        previous = latest
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(0.5, remaining))
     return None

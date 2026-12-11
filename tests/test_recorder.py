@@ -362,3 +362,30 @@ def test_obs_status_attempts_one_connection_and_recovers_after_disconnect(cfg, m
     obs.start()
     assert obs.status()["capturing"]
     assert len(attempts) == 4
+
+
+def test_obs_replay_wait_checks_for_stable_file_within_timeout(tmp_path, monkeypatch):
+    import os
+
+    clock = [0.0]
+    old = tmp_path / "old.mp4"
+    old.write_bytes(b"old")
+    os.utime(old, (1, 1))
+    new = tmp_path / "new.mkv"
+
+    def sleep(delay):
+        clock[0] += delay
+        new.write_bytes(b"replay")
+        os.utime(new, (2, 2))
+
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    assert recorder._wait_for_new_clip(tmp_path, 2, 2) == new
+
+    def keep_writing(delay):
+        clock[0] += delay
+        new.write_bytes(new.read_bytes() + b"data")
+
+    monkeypatch.setattr(recorder.time, "sleep", keep_writing)
+    started = clock[0]
+    assert recorder._wait_for_new_clip(tmp_path, 1, 2) is None
+    assert clock[0] - started == 1
