@@ -1395,7 +1395,7 @@ $('#saveTrim').onclick = () => busy($('#saveTrim'), 'Saving copy…', async () =
   if (playerDialog.open && !$('#trimEditor').hidden) updateTrimWindow();
 });
 
-let updatePoll;
+let updatePolling = false;
 function showUpdate(r) {
   $('#upVer').textContent = 'v' + r.update.version;
   $('#upNotes').textContent = r.update.notes ? ' · ' + r.update.notes.split('\\n')[0].slice(0, 96) : '';
@@ -1421,25 +1421,30 @@ async function checkUpdate(manual = false) {
   }
 }
 function pollUpdate() {
-  clearInterval(updatePoll);
+  if (updatePolling) return;
+  updatePolling = true;
+  $('#updateBanner').style.display = 'flex';
   $('#upBar').style.display = 'block';
   $('#upBtn').disabled = true;
-  updatePoll = setInterval(async () => {
-    const p = await api('/api/update/progress');
+  async function readProgress() {
+    const p = await api('/api/update/progress', {}, 4000);
     if (p.state === 'downloading') {
       $('#upBarFill').style.width = (p.pct || 0) + '%';
       $('#upBtn').textContent = p.total ? 'Downloading ' + p.pct + '%' : 'Downloading…';
     } else if (p.state === 'installing') {
       $('#upBarFill').style.width = '100%';
       $('#upBtn').textContent = 'Installing…';
-    } else {
-      clearInterval(updatePoll);
+    } else if (p.state) {
+      updatePolling = false;
       $('#upBtn').disabled = false;
       $('#upBtn').textContent = 'Update now';
       $('#upBar').style.display = 'none';
-      if (p.error || p.detail) toast(p.error || p.detail);
+      if (p.detail) toast(p.detail);
+      return;
     }
-  }, 750);
+    setTimeout(readProgress, p.state ? 750 : 1500);
+  }
+  readProgress();
 }
 $('#upDismiss').onclick = () => { $('#updateBanner').style.display = 'none'; };
 $('#upBtn').onclick = async () => {
