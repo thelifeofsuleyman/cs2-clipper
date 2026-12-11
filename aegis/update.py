@@ -71,6 +71,7 @@ class ReleaseChecker:
         self._lock = threading.Lock()
         self._result: ReleaseCheck | None = None
         self._completed = 0.0
+        self._downloads: int | None = None
 
     def check(self, *, manual: bool = False) -> ReleaseCheck:
         with self._lock:
@@ -83,11 +84,13 @@ class ReleaseChecker:
                     if time.monotonic() - self._completed < lifetime:
                         return self._result
             self._result = _fetch_release(self._cfg)
+            if self._result.downloads is not None or not self._result.error:
+                self._downloads = self._result.downloads
             self._completed = time.monotonic()
             return self._result
 
     def cached_downloads(self) -> int | None:
-        return self._result.downloads if self._result is not None else None
+        return self._downloads
 
 
 def _parse(v: str) -> tuple:

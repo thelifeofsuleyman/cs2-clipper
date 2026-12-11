@@ -133,3 +133,19 @@ def test_catalog_list_newest_first(data_dir):
     cat.add(Clip(id="old", path="x", created=100.0))
     cat.add(Clip(id="new", path="x", created=200.0))
     assert [c.id for c in cat.list()] == ["new", "old"]
+
+
+def test_download_count_survives_failed_refresh_without_reusing_update(cfg, monkeypatch):
+    clock = [1000]
+    monkeypatch.setattr(update.time, "monotonic", lambda: clock[0])
+    results = iter([update.ReleaseCheck(downloads=42), update.ReleaseCheck(error="Offline"),
+                    update.ReleaseCheck(downloads=0)])
+    monkeypatch.setattr(update, "_fetch_release", lambda _: next(results))
+    checker = update.ReleaseChecker(cfg)
+    assert checker.check().downloads == 42
+    clock[0] += 31
+    assert checker.check(manual=True).error == "Offline"
+    assert checker.cached_downloads() == 42
+    clock[0] += 31
+    assert checker.check(manual=True).downloads == 0
+    assert checker.cached_downloads() == 0

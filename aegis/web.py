@@ -162,7 +162,12 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         error = ""
         if request.args.get("downloads") == "1":
             result = release_checker.check(manual=True)
-            downloads, error = result.downloads, result.error
+            error = result.error
+            downloads = result.downloads
+            if downloads is None and error:
+                downloads = release_checker.cached_downloads()
+                if downloads is not None:
+                    error += " Showing the last download count RoundLatch retrieved."
         counts = engine.health.snapshot()
         if enabled and downloads is not None:
             counts["latest_release_downloads"] = downloads
