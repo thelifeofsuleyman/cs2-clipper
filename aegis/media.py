@@ -114,7 +114,7 @@ def _stream_details(ffmpeg: str, video: Path) -> tuple[float, int]:
     try:
         if probe:
             r = _run([probe, "-v", "error", "-print_format", "json",
-                      "-show_format", "-show_streams", str(video)], timeout=8)
+                      "-show_entries", "format=duration:stream=codec_type", str(video)], timeout=8)
             if r.returncode == 0:
                 info = json.loads(r.stdout)
                 duration = float(info.get("format", {}).get("duration", 0) or 0)
