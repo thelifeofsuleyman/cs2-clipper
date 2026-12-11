@@ -760,8 +760,12 @@ function renderMatches(grid, clips) {
       }
       for (const [round, entries] of [...rounds].sort((a, b) => a[0] - b[0])) {
         const count = mergeSources.get(JSON.stringify([group.dataset.match, round]))?.length || 0;
-        const merge = round && count >= 2 ?
-          '<button data-merge-round="' + round + '">Merge round clips (' + count + ')</button>' : '';
+        let merge = '';
+        if (count > %MAX_EXPORT_CLIPS%) {
+          merge = '<span class=sub>Round has ' + count + ' clips. Merge supports up to %MAX_EXPORT_CLIPS%.</span>';
+        } else if (count >= 2) {
+          merge = '<button data-merge-round="' + round + '">Merge round clips (' + count + ')</button>';
+        }
         group.insertAdjacentHTML('beforeend', '<section class=match-round><h3>' +
           (round ? 'Round ' + round : 'Round unavailable') + '</h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>');
