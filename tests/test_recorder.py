@@ -328,3 +328,30 @@ def test_clean_shutdown_includes_short_final_segment_in_saved_timeline(cfg, tmp_
     after = cfg.highlight_padding()[1]
     assert rec.save(30, output, [(13, 14.8 + after)]) == output
     assert rec.last_saved_spans == ((12.5, 14.5), (14.5, 15.0))
+
+
+def test_obs_status_attempts_one_connection_and_recovers_after_disconnect(cfg, monkeypatch):
+    from aegis import obs_client
+
+    attempts = []
+    disconnected = []
+    active = SimpleNamespace(output_active=True)
+
+    def lost():
+        raise OSError("OBS exited")
+
+    def connect(**kwargs):
+        attempts.append(kwargs)
+        if len(attempts) == 1:
+            raise OSError("OBS closed")
+        status = lost if len(attempts) == 2 else lambda: active
+        return SimpleNamespace(get_replay_buffer_status=status, disconnect=lambda: disconnected.append(True))
+
+    monkeypatch.setattr(obs_client, "ReqClient", connect)
+    obs = recorder.ObsRecorder(cfg)
+    assert not obs.status()["obs_connected"]
+    assert len(attempts) == 1
+    assert not obs.status()["obs_connected"]
+    assert disconnected == [True]
+    assert obs.status()["capturing"]
+    assert len(attempts) == 3

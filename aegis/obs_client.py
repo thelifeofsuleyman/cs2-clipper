@@ -47,7 +47,12 @@ class ObsClient:
         return self._client
 
     def _drop(self) -> None:
-        self._client = None
+        client, self._client = self._client, None
+        if client is not None:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
 
     def connected(self) -> bool:
         with self._lock:
@@ -67,13 +72,14 @@ class ObsClient:
                 self._drop()
                 return False
 
-    def replay_buffer_active(self) -> bool:
-        """Whether the Replay Buffer is currently running (best effort)."""
+    def replay_status(self) -> tuple[bool, bool]:
+        """Return connection and replay-buffer state from a single request."""
         with self._lock:
-            c = self._connect()
-            if c is None:
-                return False
+            client = self._connect()
+            if client is None:
+                return False, False
             try:
-                return bool(c.get_replay_buffer_status().output_active)
+                return True, bool(client.get_replay_buffer_status().output_active)
             except Exception:
-                return False
+                self._drop()
+                return False, False

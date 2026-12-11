@@ -908,8 +908,9 @@ class ObsRecorder(Recorder):
         return source
 
     def status(self) -> dict:
-        return {"backend": "obs", "capturing": self.obs.replay_buffer_active(),
-                "encoder": "obs", "obs_connected": self.obs.connected(), "save_error": self._save_error}
+        connected, capturing = self.obs.replay_status()
+        return {"backend": "obs", "capturing": capturing,
+                "encoder": "obs", "obs_connected": connected, "save_error": self._save_error}
 
 
 # ───────── shared utilities ─────────
