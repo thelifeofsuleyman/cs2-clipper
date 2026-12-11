@@ -654,7 +654,7 @@ let clipSearchTimer;
 function renderClips() {
   clearTimeout(clipSearchTimer);
   const query = $('#clipSearch').value.trim().toLowerCase();
-  const terms = query ? query.split(/\s+/) : [];
+  const terms = query ? query.split(/\\s+/) : [];
   const filter = $('#clipFilter').value;
   const favorites = activePage === 'favorites';
   const matches = activePage === 'matches';
