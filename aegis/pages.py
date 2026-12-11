@@ -714,10 +714,8 @@ function renderClips() {
   for (const card of $$('#clipGrid .card')) bindCard(card);
 }
 
-function bindRoundMerge(button) {
+function bindRoundMerge(button, clipIds) {
   button.onclick = () => busy(button, 'Merging…', async () => {
-    const clipIds = [...button.closest('.match-round').querySelectorAll('.card:not([data-no-merge])')]
-      .map(card => card.dataset.id);
     const result = await api('/api/merge-round', jsonPost({clip_ids:clipIds}), 180000);
     if (result.error) { toast(result.error); return; }
     await loadClips(true);
@@ -729,6 +727,13 @@ function bindRoundMerge(button) {
 function renderMatches(grid, clips) {
   const previous = new Map($$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
   const groups = new Map();
+  const mergeSources = new Map();
+  for (const clip of library) {
+    if (!clip.match_id || !clip.round || !canMergeClip(clip)) continue;
+    const key = JSON.stringify([clip.match_id, clip.round]);
+    if (!mergeSources.has(key)) mergeSources.set(key, []);
+    mergeSources.get(key).push(clip.id);
+  }
   for (const clip of clips) {
     if (!groups.has(clip.match_id)) groups.set(clip.match_id, []);
     groups.get(clip.match_id).push(clip);
@@ -754,15 +759,18 @@ function renderMatches(grid, clips) {
         rounds.get(round).push(clip);
       }
       for (const [round, entries] of [...rounds].sort((a, b) => a[0] - b[0])) {
-        const count = entries.filter(canMergeClip).length;
+        const count = mergeSources.get(JSON.stringify([group.dataset.match, round]))?.length || 0;
         const merge = round && count >= 2 ?
-          '<button data-merge-round>Merge round clips (' + count + ')</button>' : '';
+          '<button data-merge-round="' + round + '">Merge round clips (' + count + ')</button>' : '';
         group.insertAdjacentHTML('beforeend', '<section class=match-round><h3>' +
           (round ? 'Round ' + round : 'Round unavailable') + '</h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>');
       }
       for (const card of group.querySelectorAll('.card')) bindCard(card);
-      for (const button of group.querySelectorAll('[data-merge-round]')) bindRoundMerge(button);
+      for (const button of group.querySelectorAll('[data-merge-round]')) {
+        const key = JSON.stringify([group.dataset.match, Number(button.dataset.mergeRound)]);
+        bindRoundMerge(button, mergeSources.get(key));
+      }
     };
     group.ontoggle = expand;
     expand();
@@ -780,7 +788,7 @@ function clipCard(c) {
     const statuses = Object.entries(c.uploads || {}).filter(([name]) => name !== 'gallery');
     const targets = statuses.map(([name, status]) =>
       '<span class="tg ' + (status === 'ok' ? 'ok' : 'err') + '" title="' + escape(status) + '">' + escape(name) + '</span>').join('');
-    return '<article class=card data-id="' + id + '"' + (canMergeClip(c) ? '' : ' data-no-merge') + '>' +
+    return '<article class=card data-id="' + id + '"' + '>' +
       '<button class=thumb data-play aria-label="Play ' + title + '"' + (c.missing ? ' disabled' : '') + '>' +
       (c.missing ? '' : '<img src="' + clipMedia(c.id, 'thumb') + '" alt="" loading=lazy>') +
       (kill ? '<span class=badge>' + kill + '</span>' : '') +
