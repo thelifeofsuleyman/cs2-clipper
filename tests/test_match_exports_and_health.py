@@ -115,11 +115,11 @@ def test_batch_encoder_stops_when_a_match_starts():
 
 def test_health_counts_start_disabled_and_report_only_opted_in_counters(app_client, monkeypatch, data_dir):
     client, cfg, _, engine = app_client
-    engine.health.add(save_attempts=1, save_ms=20)
+    engine.health.add(save_attempts=1, save_ms=20, saves_without_audio=1)
     assert client.get("/api/app-health").json["counts"] == {}
     assert not (data_dir / "health-metrics.json").exists()
     assert client.post("/api/config", json={"metrics": {"enabled": True}}).status_code == 200
-    engine.health.add(capture_attempts=1, capture_ready=1, capture_start_ms=1200, save_attempts=1, saves=1, save_ms=40)
+    engine.health.add(capture_attempts=1, capture_ready=1, capture_start_ms=1200, save_attempts=1, saves=1, save_ms=40, saves_without_audio=1)
     engine.recorder._track_progress(io.BytesIO(
         b"frame=15\ndrop_frames=2\nprogress=continue\nframe=20\ndrop_frames=3\nprogress=end\n",
     ))
@@ -129,7 +129,10 @@ def test_health_counts_start_disabled_and_report_only_opted_in_counters(app_clie
     assert report["save_attempts"] == 1 and report["saves"] == 1
     assert report["frames_output"] == 20 and report["frames_dropped"] == 3
     assert report["latest_release_downloads"] == 123
-    assert HealthMetrics(cfg).snapshot()["capture_start_ms"] == 1200
+    assert report["saves_without_audio"] == 1
+    restarted = HealthMetrics(cfg).snapshot()
+    assert restarted["capture_start_ms"] == 1200
+    assert restarted["saves_without_audio"] == 1
     assert client.post("/api/config", json={"metrics": {"enabled": False}}).status_code == 200
     assert client.get("/api/app-health?downloads=1").json["counts"] == {}
 
