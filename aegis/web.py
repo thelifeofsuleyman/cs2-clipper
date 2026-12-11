@@ -227,8 +227,10 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
                 return jsonify(error=str(exc)), 400
         try:
             c = catalog.update(clip_id, **allowed)
-        except OSError:
-            return jsonify(error="Could not save the clip library."), 503
+        except OSError as exc:
+            if paths.disk_full(exc):
+                return jsonify(error="The clip library drive is full. Free some space and try again."), 507
+            return jsonify(error="Could not save the clip edit. Check that the library drive is available and writable."), 503
         return (jsonify(_clip_json(c)) if c else (jsonify(error="not found"), 404))
 
     @app.delete("/api/clips/<clip_id>")

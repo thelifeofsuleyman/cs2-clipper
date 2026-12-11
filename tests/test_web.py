@@ -357,3 +357,21 @@ def test_clip_thumbnail_reuses_private_browser_cache(app_client, data_dir):
     assert response.data == b"thumbnail fixture"
     assert response.cache_control.private and response.cache_control.max_age == 300
     assert client.get(url, headers={"If-None-Match": response.headers["ETag"]}).status_code == 304
+
+
+def test_clip_edit_reports_full_library_drive(app_client, data_dir, monkeypatch):
+    import errno
+    from aegis import paths
+    from aegis.clips import Clip
+
+    client, _, catalog, _ = app_client
+    catalog.add(Clip(id="example", path=str(data_dir / "clip.mp4"), created=1, title="Original"))
+
+    def fail(*args):
+        raise OSError(errno.ENOSPC, "disk full")
+
+    monkeypatch.setattr(paths, "atomic_write_text", fail)
+    response = client.post("/api/clips/example", json={"title": "New title"})
+    assert response.status_code == 507
+    assert "Free some space" in response.json["error"]
+    assert catalog.get("example").title == "Original"
