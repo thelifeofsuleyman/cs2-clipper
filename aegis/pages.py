@@ -1414,7 +1414,11 @@ async function checkUpdate(manual = false) {
       (r.update ? 'Update available' : 'You’re on the latest version');
   }
   const p = await api('/api/update/progress');
-  if (p.state === 'downloading' || p.state === 'installing') pollUpdate();
+  if (p.state === 'downloading' || p.state === 'installing') {
+    pollUpdate();
+  } else if (!p.error && !r.error && !r.update) {
+    $('#updateBanner').style.display = 'none';
+  }
 }
 function pollUpdate() {
   clearInterval(updatePoll);
