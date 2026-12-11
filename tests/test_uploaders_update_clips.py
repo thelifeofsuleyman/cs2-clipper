@@ -158,3 +158,24 @@ def test_rate_limit_retry_accepts_http_date(monkeypatch):
     assert update._rate_limit_reset({"Retry-After": formatdate(1090, usegmt=True)}) == 1090
     assert update._rate_limit_reset({"Retry-After": formatdate(900, usegmt=True)}) == 1060
     assert update._rate_limit_reset({"Retry-After": "invalid"}) == 1060
+
+
+def test_upload_status_revision_only_changes_after_successful_write(data_dir, monkeypatch):
+    import pytest
+    from aegis import paths
+
+    catalog = Catalog()
+    clip = Clip(id="clip", path=str(data_dir / "clip.mp4"), created=1)
+    catalog.add(clip)
+    catalog.set_upload_status("clip", "discord", "sent")
+    revision = catalog.revision
+
+    def fail(*args):
+        raise OSError("disk unavailable")
+
+    monkeypatch.setattr(paths, "atomic_write_text", fail)
+    catalog.set_upload_status("clip", "discord", "sent")
+    with pytest.raises(OSError, match="disk unavailable"):
+        catalog.set_upload_status("clip", "discord", "failed")
+    assert catalog.revision == revision
+    assert catalog.get("clip").uploads == Catalog().get("clip").uploads == {"discord": "sent"}

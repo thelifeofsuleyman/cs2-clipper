@@ -89,9 +89,9 @@ class Catalog:
             return self._revision
 
     def _save_locked(self) -> None:
-        self._revision += 1
         data = [asdict(c) for c in self._clips.values()]
         paths.atomic_write_text(paths.catalog_file(), json.dumps(data, indent=2))
+        self._revision += 1
 
     def add(self, clip: Clip, budget: int = 0) -> None:
         with self._lock:
@@ -196,9 +196,14 @@ class Catalog:
     def set_upload_status(self, clip_id: str, target: str, status: str) -> None:
         with self._lock:
             c = self._clips.get(clip_id)
-            if c is not None:
-                c.uploads[target] = status
+            if c is None or c.uploads.get(target) == status:
+                return
+            self._clips[clip_id] = replace(c, uploads={**c.uploads, target: status})
+            try:
                 self._save_locked()
+            except OSError:
+                self._clips[clip_id] = c
+                raise
 
     @staticmethod
     def _sum_file_sizes(files: Iterable[Path]) -> int:
