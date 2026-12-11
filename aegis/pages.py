@@ -650,7 +650,9 @@ function matchesClipSearch(clip, query) {
   return text.includes(query);
 }
 
+let clipSearchTimer;
 function renderClips() {
+  clearTimeout(clipSearchTimer);
   const query = $('#clipSearch').value.trim().toLowerCase();
   const filter = $('#clipFilter').value;
   const favorites = activePage === 'favorites';
@@ -1066,7 +1068,15 @@ $('#queueBatch').onclick = () => busy($('#queueBatch'), 'Queuing…', async () =
   await loadBatchJobs(true);
 });
 
-$('#clipSearch').oninput = renderClips;
+$('#clipSearch').oninput = event => {
+  clearTimeout(clipSearchTimer);
+  if (event.isComposing) return;
+  if (!event.target.value) renderClips();
+  else clipSearchTimer = setTimeout(renderClips, 100);
+};
+$('#clipSearch').onkeydown = event => {
+  if (event.key === 'Enter' && !event.isComposing) renderClips();
+};
 $('#clipFilter').onchange = renderClips;
 $('#clipSort').onchange = renderClips;
 $('#closeShare').onclick = () => $('#shareDialog').close();
