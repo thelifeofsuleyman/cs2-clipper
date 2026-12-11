@@ -229,3 +229,22 @@ def test_permanent_delete_restores_entry_when_video_is_locked(data_dir, monkeypa
     assert restarted.remove("clip", delete_file=True, from_trash=True)
     assert not video.exists()
     assert Catalog().get("clip", include_deleted=True) is None
+
+
+def test_catalog_keeps_valid_clips_and_preserves_unreadable_rows(data_dir):
+    import json
+    from aegis import paths
+
+    file = paths.catalog_file()
+    broken = {"unrecognized": "data worth keeping"}
+    file.write_text(json.dumps([
+        {"id": "first", "path": str(data_dir / "first.mp4"), "created": 1},
+        broken,
+        {"id": "last", "path": str(data_dir / "last.mp4"), "created": 2},
+    ]), encoding="utf8")
+    catalog = Catalog()
+    assert [clip.id for clip in catalog.list()] == ["last", "first"]
+    catalog.update("first", favorite=True)
+    assert broken in json.loads(file.read_text(encoding="utf8"))
+    assert Catalog().get("first").favorite
+    assert Catalog().get("last") is not None

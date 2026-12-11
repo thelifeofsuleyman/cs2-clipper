@@ -70,6 +70,7 @@ class Catalog:
         self._lock = threading.Lock()
         self._revision = 0
         self._clips: dict[str, Clip] = {}
+        self._unreadable_records: list[Any] = []
         self._load()
 
     def _load(self) -> None:
@@ -78,10 +79,21 @@ class Catalog:
             return
         try:
             raw = json.loads(f.read_text(encoding="utf-8"))
-            for rec in raw:
-                self._clips[rec["id"]] = Clip(**rec)
-        except Exception as e:
-            log(f"clips.json unreadable ({e}); starting empty")
+            if not isinstance(raw, list):
+                raise ValueError("expected a list of clips")
+        except (OSError, ValueError) as exc:
+            log(f"clips.json unreadable ({exc}); starting empty")
+            return
+        for record in raw:
+            try:
+                clip = Clip(**record)
+                if not isinstance(clip.id, str) or not isinstance(clip.path, str):
+                    raise ValueError("invalid clip ID or path")
+                self._clips[clip.id] = clip
+            except (TypeError, ValueError):
+                self._unreadable_records.append(record)
+        if self._unreadable_records:
+            log(f"Skipped {len(self._unreadable_records)} unreadable clip records. Their data was kept.")
 
     @property
     def revision(self) -> int:
@@ -89,7 +101,7 @@ class Catalog:
             return self._revision
 
     def _save_locked(self) -> None:
-        data = [asdict(c) for c in self._clips.values()]
+        data = [asdict(c) for c in self._clips.values()] + self._unreadable_records
         paths.atomic_write_text(paths.catalog_file(), json.dumps(data, indent=2))
         self._revision += 1
 
