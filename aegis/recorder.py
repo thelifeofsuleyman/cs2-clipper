@@ -874,10 +874,10 @@ class ObsRecorder(Recorder):
                              cfg.get("obs.password", ""))
 
     def start(self) -> None:  # OBS records itself; nothing to spin up
-        self.obs.connected()
+        self.obs.start()
 
     def stop(self) -> None:
-        pass
+        self.obs.close()
 
     def save(self, seconds: float, out_path: Path,
              ranges: list[tuple[float, float]] | None = None) -> Path | None:

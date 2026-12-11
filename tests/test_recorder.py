@@ -355,3 +355,10 @@ def test_obs_status_attempts_one_connection_and_recovers_after_disconnect(cfg, m
     assert disconnected == [True]
     assert obs.status()["capturing"]
     assert len(attempts) == 3
+    obs.stop()
+    assert disconnected == [True, True]
+    assert not obs.status()["obs_connected"]
+    assert len(attempts) == 3
+    obs.start()
+    assert obs.status()["capturing"]
+    assert len(attempts) == 4

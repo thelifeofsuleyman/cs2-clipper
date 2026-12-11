@@ -25,9 +25,12 @@ class ObsClient:
         self._password = password or None
         self._client: ReqClient | None = None
         self._lock = threading.Lock()
+        self._closed = False
         self._warned = False  # so we log "unreachable" once, not every poll
 
     def _connect(self) -> ReqClient | None:
+        if self._closed:
+            return None
         if self._client is not None:
             return self._client
         try:
@@ -54,9 +57,15 @@ class ObsClient:
             except Exception:
                 pass
 
-    def connected(self) -> bool:
+    def start(self) -> None:
         with self._lock:
-            return self._connect() is not None
+            self._closed = False
+            self._connect()
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            self._drop()
 
     def save_replay_buffer(self) -> bool:
         """Tell OBS to flush its replay buffer to disk. True on success."""
