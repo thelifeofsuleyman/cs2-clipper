@@ -713,8 +713,7 @@ function renderClips() {
     return;
   }
   if (matches) {
-    more.onclick = null;
-    renderMatches(g, clips);
+    renderMatches(g, clips, more);
     return;
   }
   g.innerHTML = clips.slice(0, visibleCards).map(clipCard).join('');
@@ -740,7 +739,7 @@ function bindRoundMerge(button, clipIds) {
   });
 }
 
-function renderMatches(grid, clips) {
+function renderMatches(grid, clips, more) {
   const previous = new Map($$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
   const groups = new Map();
   const mergeSources = new Map();
@@ -754,8 +753,8 @@ function renderMatches(grid, clips) {
     if (!groups.has(clip.match_id)) groups.set(clip.match_id, []);
     groups.get(clip.match_id).push(clip);
   }
-  grid.innerHTML = [...groups.entries()].sort((a,b) => b[1][0].match_started - a[1][0].match_started)
-    .map(([id, clips], index) => {
+  const ordered = [...groups.entries()].sort((a,b) => b[1][0].match_started - a[1][0].match_started);
+  const groupMarkup = ([id, clips], index) => {
       const first = clips[0];
       const date = new Date((first.match_started || first.created) * 1000).toLocaleString(undefined,
         {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
@@ -764,8 +763,8 @@ function renderMatches(grid, clips) {
       return '<details class=match-group data-match="' + escape(id) + '"' +
         ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary><strong>' + escape(first.map) +
         '</strong><span>' + escape(label) + '</span></summary></details>';
-    }).join('');
-  for (const group of grid.querySelectorAll('.match-group')) {
+  };
+  function bindGroup(group) {
     const expand = () => {
       if (!group.open || group.querySelector('.match-round')) return;
       const rounds = new Map();
@@ -795,6 +794,22 @@ function renderMatches(grid, clips) {
     group.ontoggle = expand;
     expand();
   }
+  function updateMoreMatches() {
+    more.hidden = ordered.length <= visibleCards;
+    if (!more.hidden) more.textContent = 'Show more matches (' + (ordered.length - visibleCards) + ' remaining)';
+  }
+  grid.innerHTML = ordered.slice(0, visibleCards).map(groupMarkup).join('');
+  for (const group of grid.children) bindGroup(group);
+  more.onclick = () => {
+    const start = grid.children.length;
+    const next = ordered.slice(visibleCards, visibleCards + cardPageSize);
+    grid.insertAdjacentHTML('beforeend', next.map((entry, index) => groupMarkup(entry, start + index)).join(''));
+    for (let i = start; i < grid.children.length; i++) bindGroup(grid.children[i]);
+    visibleCards += cardPageSize;
+    updateMoreMatches();
+    grid.children[start]?.querySelector('summary')?.focus({preventScroll:true});
+  };
+  updateMoreMatches();
 }
 
 function canMergeClip(c) {
