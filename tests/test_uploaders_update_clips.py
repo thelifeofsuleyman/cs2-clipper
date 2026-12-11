@@ -248,3 +248,19 @@ def test_catalog_keeps_valid_clips_and_preserves_unreadable_rows(data_dir):
     assert broken in json.loads(file.read_text(encoding="utf8"))
     assert Catalog().get("first").favorite
     assert Catalog().get("last") is not None
+
+
+def test_catalog_preserves_unreadable_file_before_first_save(data_dir):
+    from aegis import paths
+
+    original = b"[incomplete catalog"
+    file = paths.catalog_file()
+    file.write_bytes(original)
+    catalog = Catalog()
+    assert catalog.list() == []
+    assert file.read_bytes() == original
+    catalog.add(Clip(id="new", path=str(data_dir / "new.mp4"), created=1))
+    catalog.update("new", favorite=True)
+    backups = list(file.parent.glob("clips.unreadable-*.json"))
+    assert len(backups) == 1 and backups[0].read_bytes() == original
+    assert Catalog().get("new").favorite

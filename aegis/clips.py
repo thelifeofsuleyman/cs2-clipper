@@ -9,7 +9,9 @@ a single lock guards concurrent access from the engine thread and web requests.
 from __future__ import annotations
 
 import json
+import shutil
 import threading
+from uuid import uuid4
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -71,6 +73,7 @@ class Catalog:
         self._revision = 0
         self._clips: dict[str, Clip] = {}
         self._unreadable_records: list[Any] = []
+        self._needs_catalog_backup = False
         self._load()
 
     def _load(self) -> None:
@@ -78,11 +81,12 @@ class Catalog:
         if not f.exists():
             return
         try:
-            raw = json.loads(f.read_text(encoding="utf-8"))
+            raw = json.loads(f.read_bytes())
             if not isinstance(raw, list):
                 raise ValueError("expected a list of clips")
         except (OSError, ValueError) as exc:
-            log(f"clips.json unreadable ({exc}); starting empty")
+            self._needs_catalog_backup = True
+            log(f"clips.json unreadable ({exc}); the original will be backed up before saving.")
             return
         for record in raw:
             try:
@@ -101,8 +105,22 @@ class Catalog:
             return self._revision
 
     def _save_locked(self) -> None:
+        file = paths.catalog_file()
+        if self._needs_catalog_backup and file.exists():
+            backup = file.with_name(f"{file.stem}.unreadable-{uuid4().hex}.json")
+            try:
+                shutil.copyfile(file, backup)
+            except OSError:
+                try:
+                    backup.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise
+            self._needs_catalog_backup = False
+            log(f"Preserved the unreadable catalog as {backup.name}.")
         data = [asdict(c) for c in self._clips.values()] + self._unreadable_records
-        paths.atomic_write_text(paths.catalog_file(), json.dumps(data, indent=2))
+        paths.atomic_write_text(file, json.dumps(data, indent=2))
+        self._needs_catalog_backup = False
         self._revision += 1
 
     def add(self, clip: Clip, budget: int = 0) -> None:
