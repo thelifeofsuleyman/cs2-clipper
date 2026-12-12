@@ -1286,7 +1286,8 @@ async function loadDeletedClips() {
   for (const clip of result.clips) {
     const item = document.createElement('li');
     const title = document.createElement('p');
-    title.textContent = (clip.title || 'Clip') + (clip.missing ? ' · File missing' : ' · ' + fileSize(clip.size_bytes));
+    const clipTitle = clip.title || 'Untitled clip';
+    title.textContent = clipTitle + (clip.missing ? ' · File missing' : ' · ' + fileSize(clip.size_bytes));
     item.append(title);
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
@@ -1294,7 +1295,7 @@ async function loadDeletedClips() {
       const button = document.createElement('button');
       button.textContent = label;
       button.onclick = () => {
-        if (action === 'delete' && !confirm('Permanently delete this clip and its video?')) return;
+        if (action === 'delete' && !confirm('Permanently delete “' + clipTitle + '” and its video?')) return;
         busy(button, '', async () => {
           const response = await changeDeletedClip(clip.id, action);
           if (response.error) { $('#deletedStatus').textContent = response.error; return; }
