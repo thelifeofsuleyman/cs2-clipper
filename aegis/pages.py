@@ -762,7 +762,12 @@ function renderClips() {
     return included &&
       (!terms.length || matchesClipSearch(c, terms));
   });
-  $('#selectCollection').disabled = !scope.some(c => !c.missing);
+  if (collections) {
+    const select = $('#selectCollection');
+    select.disabled = !clips.some(clip => !clip.missing);
+    select.textContent = query ? 'Select search results' : 'Select collection';
+    select.onclick = () => selectCollectionClips(clips);
+  }
   const sort = $('#clipSort').value;
   const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
   if (view !== lastView) visibleCards = cardPageSize;
@@ -1046,11 +1051,12 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
   const result = await api(clipApi(collectionClip), jsonPost({collections}));
   if (result.error) { $('#collectionStatus').textContent = result.error; return; }
   $('#collectionDialog').close();
+  toast('Collections updated.');
   await loadClips(true);
 });
 $('#collectionFilter').onchange = renderClips;
-$('#selectCollection').onclick = () => {
-  const ids = library.filter(c => !c.missing && c.collections?.includes($('#collectionFilter').value)).map(c => c.id);
+function selectCollectionClips(clips) {
+  const ids = clips.filter(clip => !clip.missing).map(clip => clip.id);
   if (ids.length > %MAX_EXPORT_CLIPS%) {
     toast('Choose up to %MAX_EXPORT_CLIPS% clips for a batch.');
     return;
@@ -1059,7 +1065,7 @@ $('#selectCollection').onclick = () => {
   for (const id of ids) selectedForExport.add(id);
   renderBatchSelection();
   renderClips();
-};
+}
 
 let lastDeleted;
 function changeDeletedClip(id, action) {
