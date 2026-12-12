@@ -1256,9 +1256,13 @@ async function loadBatchJobs(force = false) {
       }
       return '<li>' + name + ' <span>· ' + escape(item.error || labels[item.state]) + '</span></li>';
     }).join('');
-    const zip = job.items.length > 1 && job.items.every(item => item.state === 'ready') ?
+    const ready = job.items.filter(item => item.state === 'ready').length;
+    const failed = job.items.filter(item => item.state === 'error').length;
+    const summary = ready + ' of ' + job.items.length + ' ready' + (failed ? ' · ' + failed + ' failed' : '');
+    const zip = job.items.length > 1 && ready === job.items.length ?
       '<a class=settings-link download data-batch-zip href="/exports/' + id + '/zip">Download batch ZIP</a><span data-zip-wait>Batch ZIP available during a break in CS2.</span>' : '';
-    return '<div class=batch-job><div><strong>' + job.max_mb + ' MB per clip</strong><ul>' + rows + '</ul>' + zip +
+    return '<div class=batch-job><div><strong>' + summary + '</strong>' +
+      '<span class=library-count> · ' + job.max_mb + ' MB limit</span><ul>' + rows + '</ul>' + zip +
       '</div><button data-remove-batch="' + id + '"' +
       (job.items.some(item => item.state === 'working') ? ' disabled' : '') + '>Remove batch</button></div>';
   }).join('') : '';
