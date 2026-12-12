@@ -86,6 +86,15 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         finally:
             lock.release()
 
+    def persist_settings(patch):
+        try:
+            cfg.update(patch, persist=True)
+        except OSError as exc:
+            if paths.disk_full(exc):
+                return jsonify(error="The settings drive is full. Free some space and try again."), 507
+            return jsonify(error="Could not save settings. Check that the settings drive is writable."), 503
+        return None
+
     # ───────── GSI ingest (CS2 POSTs here) ─────────
     @app.post("/")
     def gsi_in():
@@ -599,12 +608,8 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
             if type(budget) is not int or not 0 <= budget <= 4096:
                 return jsonify(error="Choose a whole-number storage budget between 0 and 4096 GiB."), 400
         before = cfg.as_dict()
-        try:
-            cfg.update(patch, persist=True)
-        except OSError as exc:
-            if paths.disk_full(exc):
-                return jsonify(error="The settings drive is full. Free some space and try again."), 507
-            return jsonify(error="Could not save settings. Check that the settings drive is writable."), 503
+        if error := persist_settings(patch):
+            return error
         if "metrics" in patch:
             engine.health.flush()
         recording = cfg.get("recording")
@@ -651,11 +656,11 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
             return jsonify(error="CS2 cfg folder not found — set it manually"), 400
         try:
             written, changed = install_gsi(cfg, dest_dir)
-            if target_dir and str(dest_dir) != cfg.get("engine.cs2_cfg_dir"):
-                cfg.set("engine.cs2_cfg_dir", str(dest_dir))
-                cfg.save()
         except Exception as e:
             return jsonify(error=str(e)), 500
+        if target_dir and str(dest_dir) != cfg.get("engine.cs2_cfg_dir"):
+            if error := persist_settings({"engine": {"cs2_cfg_dir": str(dest_dir)}}):
+                return error
         return jsonify(ok=True, path=str(written), restart_required=changed)
 
     @app.post("/api/test-clip")
@@ -685,9 +690,8 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
             except OSError as e:
                 warning = f"Could not connect CS2: {e}"
                 log(warning)
-        cfg.set("first_run", False)
-        cfg.set("verify_first_replay", True)
-        cfg.save()
+        if error := persist_settings({"first_run": False, "verify_first_replay": True}):
+            return error
         engine.restart_recording()  # begin capturing now that setup is done
         return jsonify(ok=True, restart_required=restart_required, warning=warning)
 
@@ -703,8 +707,8 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
             clip = catalog.get(clip_id) if clip_id and clip_id == body.get("clip_id") else None
             if not clip or not clip.exists():
                 return jsonify(error="Save another replay with your shortcut and play it back first."), 409
-        cfg.set("verify_first_replay", action == "start")
-        cfg.save()
+        if error := persist_settings({"verify_first_replay": action == "start"}):
+            return error
         if action == "start":
             engine.replay_receipt = None
         return jsonify(ok=True)

@@ -393,3 +393,23 @@ def test_failed_settings_write_keeps_running_configuration(app_client, monkeypat
     assert response.status_code == 507
     assert cfg.as_dict() == before
     assert paths.config_file().read_bytes() == on_disk
+
+
+def test_failed_setup_finish_can_be_retried(app_client, monkeypatch):
+    from aegis import paths
+
+    client, cfg, _, engine = app_client
+    restarted = []
+    monkeypatch.setattr(engine, "restart_recording", lambda: restarted.append(True))
+
+    def fail(*args):
+        raise PermissionError("settings are locked")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(paths, "atomic_write_text", fail)
+        assert client.post("/api/finish-setup").status_code == 503
+    assert cfg.get("first_run")
+    assert not restarted
+    assert client.post("/api/finish-setup").json["ok"]
+    assert not cfg.get("first_run")
+    assert restarted == [True]
