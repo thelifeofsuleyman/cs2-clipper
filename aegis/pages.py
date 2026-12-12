@@ -525,6 +525,9 @@ function updateCaptureVisibility() {
   $('#capturePanel').hidden = !captureNeedsAttention;
   $('#saveReplay').hidden = !libraryPage;
 }
+const dashboardTabs = {clips:'Clip library', matches:'Matches', collections:'Collections',
+  favorites:'Favorites', logs:'Activity'};
+const settingsLinks = $$('a[href="/setup"], a[href^="/setup#"]');
 const libraryViews = new Map();
 const libraryFilters = ['#clipSearch', '#clipFilter', '#clipSort'];
 function openTab(tab) {
@@ -535,8 +538,13 @@ function openTab(tab) {
   activePage = tab;
   updateCaptureVisibility();
   for (const b of $$('.rail button[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
-  $('#pageTitle').textContent = {clips:'Clip library', matches:'Matches', collections:'Collections',
-    favorites:'Favorites', logs:'Activity'}[tab];
+  $('#pageTitle').textContent = dashboardTabs[tab];
+  for (const link of settingsLinks) {
+    const url = new URL(link.href);
+    if (tab === 'clips') url.searchParams.delete('from');
+    else url.searchParams.set('from', tab);
+    link.href = url.pathname + url.search + url.hash;
+  }
   $('section[data-panel=clips]').hidden = tab === 'logs';
   $('section[data-panel=logs]').hidden = tab !== 'logs';
   $('#clipFilter').hidden = exportsPage();
@@ -1718,7 +1726,11 @@ window.__roundLatchVisible = visible => {
   if (visible) refreshVisibleDashboard();
 };
 document.addEventListener('visibilitychange', refreshVisibleDashboard);
-refreshVisibleDashboard();
+const initialTab = location.hash.slice(1);
+if (Object.hasOwn(dashboardTabs, initialTab) && initialTab !== 'clips') {
+  openTab(initialTab);
+  loadStatus();
+} else refreshVisibleDashboard();
 if (%AUTO_UPDATE%) checkUpdate();
 setInterval(() => { if (!document.hidden && !backgrounded) loadStatus(); }, 3000);
 setInterval(() => {
@@ -2454,6 +2466,10 @@ $('#browseClips').onclick = () => runSettings($('#browseClips'), 'Choosing…', 
   }
 });
 $('#discardBtn').onclick = () => runSettings($('#discardBtn'), 'Restoring…', loadExisting);
+const returnTab = new URLSearchParams(location.search).get('from');
+if (['matches', 'collections', 'favorites', 'logs'].includes(returnTab)) {
+  $('#backToLibrary').href = '/#' + returnTab;
+}
 $('#backToLibrary').onclick = event => {
   if ((hasChanges() || settingsBusy) && !confirm('Leave settings? Any unsaved changes will be lost.')) event.preventDefault();
 };
