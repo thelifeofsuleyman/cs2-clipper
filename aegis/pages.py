@@ -842,7 +842,10 @@ function renderClips() {
   const collections = activePage === 'collections';
   const chooser = $('#collectionFilter');
   if (collections) {
-    const current = chooser.value;
+    let current = chooser.value;
+    if (!current) {
+      try { current = sessionStorage.getItem('roundlatchCollection'); } catch {}
+    }
     const names = allCollections();
     if (chooser.options.length !== names.length || names.some((name, index) => chooser.options[index].value !== name)) {
       chooser.replaceChildren(...names.map(name => new Option(name, name)));
@@ -1210,7 +1213,10 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
   toast('Collections updated.');
   await loadClips(true);
 });
-$('#collectionFilter').onchange = renderClips;
+$('#collectionFilter').onchange = event => {
+  try { sessionStorage.setItem('roundlatchCollection', event.target.value); } catch {}
+  renderClips();
+};
 function selectCollectionClips(clips) {
   const ids = clips.filter(clip => !clip.missing).map(clip => clip.id);
   if (ids.length > %MAX_EXPORT_CLIPS%) {
