@@ -407,6 +407,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <p class=player-error id=playerError hidden><span id=playerErrorMessage role=status></span>
     <a class=settings-link id=playerDownload hidden>Download original</a>
     <a class=settings-link id=playerReconnect hidden>Reconnect clips</a>
+    <button id=playerRetry type=button hidden>Retry playback</button>
   </p>
   <div class=kill-timeline id=killTimeline hidden><span id=killTimelineLabel>Jump to a kill</span>
     <div class=kill-track id=killTrack role=group aria-labelledby=killTimelineLabel></div>
@@ -1563,6 +1564,8 @@ player.onerror = async () => {
   const generation = playerGeneration;
   const message = $('#playerErrorMessage');
   const download = $('#playerDownload');
+  const retry = $('#playerRetry');
+  retry.hidden = true;
   message.textContent = 'Could not play this clip.';
   download.hidden = true;
   $('#playerReconnect').hidden = true;
@@ -1581,9 +1584,14 @@ player.onerror = async () => {
     $('#playerReconnect').href = reconnectClipsLink();
     $('#playerReconnect').hidden = false;
   } else if (response?.status === 503) {
-    message.textContent = 'The clip drive is unavailable. Reconnect it and open the clip again.';
+    message.textContent = 'The clip drive is unavailable. Reconnect it, then retry playback.';
+    retry.hidden = false;
+  } else if (!response) {
+    message.textContent = 'RoundLatch could not check the clip file. Try playback again.';
+    retry.hidden = false;
   }
 };
+$('#playerRetry').onclick = () => playVideo(playerClipId, playerClip);
 $('#modalClose').onclick = () => playerDialog.close();
 playerDialog.onclose = () => {
   playerGeneration++;
