@@ -37,7 +37,12 @@ button.ghost{background:transparent}
 .btn-icon.danger:hover{color:var(--err);border-color:var(--err)}
 input,select{font:inherit;background:#0f1218;border:1px solid var(--line);color:var(--txt);
   border-radius:var(--r);padding:10px 12px;width:100%;transition:.14s}
-input:focus,select:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(76,159,254,.16)}
+input:focus,select:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(76,159,254,.16)}
+.search input:focus-visible{outline-offset:-2px}
+@media(forced-colors:active){
+  :focus-visible,.card .title[contenteditable]:focus{outline:2px solid Highlight;outline-offset:2px}
+  .rail-item[aria-current=page]{border-color:Highlight}
+}
 header.topbar{display:flex;align-items:center;gap:16px;padding:13px 24px;
   background:#14171c;
   border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
