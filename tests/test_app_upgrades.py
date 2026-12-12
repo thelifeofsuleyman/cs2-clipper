@@ -176,6 +176,18 @@ def test_download_counts_are_separate_from_opt_in_failure_and_save_metrics(app_c
     assert not any(isinstance(value, str) for value in counts.values())
 
 
+def test_storage_budget_scan_stops_at_threshold(data_dir):
+    file = data_dir / "clip.mp4"
+    file.write_bytes(b"x" * 10)
+
+    def files():
+        yield data_dir / "missing.mp4"
+        yield file
+        raise AssertionError("Storage check continued after the budget was reached")
+
+    assert Catalog._sum_file_sizes(files(), stop_at=10) == 10
+
+
 def test_storage_budget_counts_shared_clip_file_once(data_dir):
     file = data_dir / "shared.mp4"
     file.write_bytes(b"0123456789")

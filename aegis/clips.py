@@ -130,9 +130,12 @@ class Catalog:
             if budget:
                 incoming = Path(clip.path)
                 size = incoming.stat().st_size
+                if size > budget:
+                    raise ClipBudgetFull()
                 other_paths = {Path(c.path) for c in self._clips.values() if c.id != clip.id}
                 other_paths.discard(incoming)
-                if size + self._sum_file_sizes(other_paths) > budget:
+                remaining = budget - size
+                if self._sum_file_sizes(other_paths, stop_at=remaining + 1) > remaining:
                     raise ClipBudgetFull()
             previous = self._clips.get(clip.id)
             self._clips[clip.id] = clip
@@ -166,8 +169,10 @@ class Catalog:
                 updated[record.id] = record
             self._clips = updated
             try:
-                if budget and self._used_bytes_locked() > max(budget, current_bytes):
-                    raise ClipBudgetFull()
+                if budget:
+                    limit = max(budget, current_bytes)
+                    if self._used_bytes_locked(stop_at=limit + 1) > limit:
+                        raise ClipBudgetFull()
                 self._save_locked()
             except OSError:
                 self._clips = previous
@@ -194,7 +199,7 @@ class Catalog:
             self._clips = {key: value for key, value in previous.items() if key not in retired_ids}
             self._clips[clip.id] = replace(clip, ranked_highlight=True)
             try:
-                if budget and self._used_bytes_locked() > budget:
+                if budget and self._used_bytes_locked(stop_at=budget + 1) > budget:
                     raise ClipBudgetFull()
                 self._save_locked()
             except OSError:
@@ -240,24 +245,26 @@ class Catalog:
                 raise
 
     @staticmethod
-    def _sum_file_sizes(files: Iterable[Path]) -> int:
+    def _sum_file_sizes(files: Iterable[Path], *, stop_at: int | None = None) -> int:
         total = 0
         for path in files:
             try:
                 total += path.stat().st_size
             except FileNotFoundError:
                 continue
+            if stop_at is not None and total >= stop_at:
+                break
         return total
 
-    def _used_bytes_locked(self) -> int:
-        return self._sum_file_sizes({Path(clip.path) for clip in self._clips.values()})
+    def _used_bytes_locked(self, *, stop_at: int | None = None) -> int:
+        return self._sum_file_sizes({Path(clip.path) for clip in self._clips.values()}, stop_at=stop_at)
 
-    def used_bytes(self) -> int:
-        # Filesystem reads can be slow on a removable drive. Only snapshot the
-        # paths under the lock so settings checks don't serialize catalog edits.
+    def used_bytes(self, *, stop_at: int | None = None) -> int:
+        """Count stored bytes, optionally stopping once the requested threshold is reached."""
+        # Snapshot paths under the lock to keep slow drive reads from blocking edits.
         with self._lock:
             files = {Path(clip.path) for clip in self._clips.values()}
-        return self._sum_file_sizes(files)
+        return self._sum_file_sizes(files, stop_at=stop_at)
 
     def set_deleted(self, clip_id: str, deleted: bool) -> bool:
         with self._lock:

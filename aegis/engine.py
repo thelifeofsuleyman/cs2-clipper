@@ -601,7 +601,7 @@ class Engine:
 
     def _check_clip_budget(self) -> None:
         budget = self.cfg.clip_budget_bytes()
-        if budget and self.catalog.used_bytes() >= budget:
+        if budget and self.catalog.used_bytes(stop_at=budget) >= budget:
             raise ClipBudgetFull()
 
     def _catalog_clip(self, path: Path, kills, map_name, round_n, side, *, title=None, tags=None,
