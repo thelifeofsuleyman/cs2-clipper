@@ -7,6 +7,19 @@ import pytest
 from aegis import media
 
 
+def test_stream_info_preserves_audio_when_duration_is_unavailable(monkeypatch):
+    def probe(args, *, timeout, background):
+        assert args[0] == "ffprobe"
+        assert background
+        return subprocess.CompletedProcess(
+            args, 0, '{"format":{"duration":"N/A"},"streams":[{"codec_type":"audio"}]}', ""
+        )
+
+    monkeypatch.setattr(media, "_resolve_ffprobe", lambda _: "ffprobe")
+    monkeypatch.setattr(media, "_run", probe)
+    assert media.stream_info("ffmpeg", Path("clip.mp4")) == (0.0, True)
+
+
 @pytest.mark.parametrize("use_audio", [False, True])
 def test_montage_accepts_video_only_input(tmp_path, use_audio):
     bundled = Path(__file__).resolve().parents[1] / "packaging" / "vendor" / "ffmpeg.exe"

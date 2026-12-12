@@ -114,12 +114,14 @@ def _stream_details(ffmpeg: str, video: Path) -> tuple[float, int]:
     try:
         if probe:
             r = _run([probe, "-v", "error", "-print_format", "json",
-                      "-show_entries", "format=duration:stream=codec_type", str(video)], timeout=8)
+                      "-show_entries", "format=duration:stream=codec_type", str(video)],
+                     timeout=8, background=True)
             if r.returncode == 0:
                 info = json.loads(r.stdout)
-                duration = float(info.get("format", {}).get("duration", 0) or 0)
+                raw_duration = info.get("format", {}).get("duration")
+                duration = 0.0 if raw_duration in (None, "", "N/A") else float(raw_duration)
                 return duration, sum(s.get("codec_type") == "audio" for s in info.get("streams", []))
-        r = _run([ffmpeg, "-hide_banner", "-i", str(video)], timeout=8)
+        r = _run([ffmpeg, "-hide_banner", "-nostdin", "-i", str(video)], timeout=8, background=True)
         stamp = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r.stderr)
         duration = (int(stamp[1]) * 3600 + int(stamp[2]) * 60 + float(stamp[3])) if stamp else 0.0
         return duration, len(re.findall(r"Stream .*?: Audio:", r.stderr))
