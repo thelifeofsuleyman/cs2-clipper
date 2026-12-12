@@ -1494,7 +1494,9 @@ function clearShareCopy() {
   $('#queueCopy').hidden = false;
   $('#prepareCopy').hidden = false;
 }
-$('#shareDialog').onclose = clearShareCopy;
+$('#shareDialog').onclose = event => {
+  if (!event.currentTarget.open) clearShareCopy();
+};
 $('#shareLimit').onchange = clearShareCopy;
 function shareRequest(limit) {
   return shareWindow ? {max_mb:limit, start:shareWindow.start, end:shareWindow.end} : {max_mb:limit};
