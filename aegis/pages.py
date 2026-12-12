@@ -2074,8 +2074,16 @@ function openSetting(panel, target) {
     target = $('#effectsHint');
     target.tabIndex = -1;
   }
-  const details = target.closest('details');
-  if (details) details.open = true;
+  if (target.id === 'refreshBudget' && target.disabled) {
+    target = $('#budgetUsage');
+    target.tabIndex = -1;
+  }
+  revealSetting(target);
+}
+function revealSetting(target) {
+  for (let details = target.closest('details'); details; details = details.parentElement.closest('details')) {
+    details.open = true;
+  }
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'center'});
 }
@@ -2322,10 +2330,7 @@ function showInvalidSetting(input, detail) {
   const section = input.closest('[data-settings-panel]').id;
   history.replaceState(null, '', '#' + section);
   showSettingsSection(section);
-  for (let details = input.closest('details'); details; details = details.parentElement.closest('details')) {
-    details.open = true;
-  }
-  input.focus();
+  revealSetting(input);
   message('#saveOut', detail, 'err');
   return false;
 }
