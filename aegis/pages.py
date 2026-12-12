@@ -1847,7 +1847,7 @@ function showSettingsSection(section) {
     else link.removeAttribute('aria-current');
   }
   if (section === 'storage') refreshClipBudget();
-  if (section === 'recording') refreshAudio();
+  refreshAudio();
 }
 window.addEventListener('hashchange', () => showSettingsSection(location.hash.slice(1)));
 function message(id, text, type = '') {
@@ -1967,6 +1967,7 @@ function renderSettings(status, type) {
   $('#audio_source').querySelector('option[value="desktop"]').disabled = windowOnly;
   if (windowOnly && $('#audio_source').value === 'desktop') $('#audio_source').value = 'off';
   $('#audioControls').hidden = obs || $('#audio_source').value === 'off';
+  if (!audioMeterVisible() || audioTimer === undefined) refreshAudio();
   $('#qualityHint').textContent = light ? 'Caps capture at 540p and 24 FPS and skips highlight effects.' :
     gpuOnly ? 'Uses native resolution and requires direct GPU capture.' :
     prioritize ? 'Direct GPU capture uses desktop resolution and runs at up to 30 FPS.' : '';
@@ -2072,11 +2073,12 @@ function enableFolderPicker() {
   $('#browseClips').hidden = !window.pywebview?.api?.choose_clips_folder;
   $('#chooseBackupOutput').hidden = $('#chooseBackupInput').hidden = !window.pywebview?.api?.choose_library_backup;
 }
-let audioPreviewUrl, settingsBackgrounded = false, audioRequestPending = false;
+let audioPreviewUrl, audioTimer, settingsBackgrounded = false, audioRequestPending = false;
 window.__roundLatchVisible = visible => {
   settingsBackgrounded = !visible;
-  if (visible) refreshAudio();
+  refreshAudio();
 };
+document.addEventListener('visibilitychange', refreshAudio);
 function clearAudioPreview() {
   const player = $('#audioPreviewPlayer');
   player.pause();
@@ -2086,8 +2088,13 @@ function clearAudioPreview() {
   if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
   audioPreviewUrl = undefined;
 }
+function audioMeterVisible() {
+  return !document.hidden && !settingsBackgrounded && !$('#recording').hidden && !$('#audioControls').hidden;
+}
 async function refreshAudio() {
-  if (document.hidden || settingsBackgrounded || $('#recording').hidden || $('#audioControls').hidden) return;
+  clearTimeout(audioTimer);
+  audioTimer = undefined;
+  if (!audioMeterVisible()) return;
   if (audioRequestPending) return;
   audioRequestPending = true;
   let result;
@@ -2096,7 +2103,9 @@ async function refreshAudio() {
   } finally {
     audioRequestPending = false;
   }
-  if ($('#audioControls').hidden || $('#recording').hidden) return;
+  if (!audioMeterVisible()) return;
+  const delay = result.error ? 3000 : result.state === 'capturing' ? 500 : 2000;
+  audioTimer = setTimeout(refreshAudio, delay);
   if (result.error) {
     $('#audioMeter').value = 0;
     $('#audioStatus').textContent = 'Audio meter unavailable. Reconnecting…';
@@ -2132,7 +2141,6 @@ $('#previewAudio').onclick = () => busy($('#previewAudio'), 'Recording three sec
     $('#audioPreviewStatus').textContent = 'Could not record an audio preview.';
   }
 });
-setInterval(refreshAudio, 500);
 async function refreshClipBudget() {
   const data = await api('/api/clip-storage');
   const gib = bytes => (bytes / (1024 ** 3)).toLocaleString([], {maximumFractionDigits:2});
