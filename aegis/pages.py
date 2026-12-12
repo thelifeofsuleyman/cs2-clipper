@@ -526,7 +526,7 @@ let pendingBatchRequests = 0;
 let batchRequest = 0;
 let playerTrigger, playerTriggerClip, playerClipId, playerClip, playerGeneration = 0, previewEnd;
 let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
-let collectionClip;
+let collectionClip, collectionGeneration = 0;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -1184,6 +1184,7 @@ function openCollections(id) {
   const clip = clipsById.get(id);
   if (!clip) return;
   collectionClip = id;
+  collectionGeneration++;
   $('#collectionClipTitle').textContent = clip.title || 'Untitled';
   $('#newCollection').value = '';
   $('#collectionStatus').textContent = '';
@@ -1207,9 +1208,17 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
   const collections = $$('#collectionChoices input:checked').map(box => box.value);
   const name = $('#newCollection').value.trim();
   if (name) collections.push(allCollections().find(existing => existing.toLowerCase() === name.toLowerCase()) || name);
+  const generation = collectionGeneration;
   const result = await api(clipApi(collectionClip), jsonPost({collections}));
-  if (result.error) { $('#collectionStatus').textContent = result.error; return; }
-  $('#collectionDialog').close();
+  const dialog = $('#collectionDialog');
+  const sameDialog = dialog.open && generation === collectionGeneration;
+  if (result.error || !Array.isArray(result.collections)) {
+    const error = result.error || 'Could not update collections.';
+    if (sameDialog) $('#collectionStatus').textContent = error;
+    else toast(error);
+    return;
+  }
+  if (sameDialog) dialog.close();
   toast('Collections updated.');
   await loadClips(true);
 });
