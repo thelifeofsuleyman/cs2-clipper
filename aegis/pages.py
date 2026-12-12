@@ -1629,7 +1629,10 @@ playerDialog.onclose = () => {
 };
 
 function trimTime(seconds) {
-  return Math.floor(seconds / 60) + ':' + (seconds % 60).toFixed(2).padStart(5, '0');
+  const centiseconds = Math.round(seconds * 100);
+  const minutes = Math.floor(centiseconds / 6000);
+  const remainder = (centiseconds % 6000 / 100).toFixed(2).padStart(5, '0');
+  return minutes + ':' + remainder;
 }
 function updateTrimWindow() {
   const start = startSlider.valueAsNumber;
