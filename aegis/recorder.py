@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import os
+import stat
 import shutil
 import subprocess
 import sys
@@ -960,7 +961,10 @@ def _wait_for_new_clip(replay_dir: Path, timeout: float, requested_at: float) ->
                 log(f"Could not read the OBS replay file: {exc}")
                 return None
             else:
-                signature = stats.st_size, stats.st_mtime_ns
+                if stats.st_mtime < requested_at or not stat.S_ISREG(stats.st_mode):
+                    candidate, previous = None, None
+                    continue
+                signature = stats.st_dev, stats.st_ino, stats.st_size, stats.st_mtime_ns
                 if stats.st_size > 0 and signature == previous:
                     return candidate
                 previous = signature
@@ -979,7 +983,7 @@ def _latest_obs_file(replay_dir: Path, requested_at: float) -> Path | None:
                 continue
             try:
                 stats = entry.stat()
-                if stats.st_mtime >= requested_at and stats.st_mtime_ns > newest and entry.is_file():
+                if stats.st_mtime >= requested_at and stats.st_mtime_ns > newest and stat.S_ISREG(stats.st_mode):
                     latest, newest = Path(entry.path), stats.st_mtime_ns
             except FileNotFoundError:
                 continue

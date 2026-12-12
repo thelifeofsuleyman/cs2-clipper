@@ -414,3 +414,24 @@ def test_obs_replay_rescans_when_candidate_disappears(tmp_path, monkeypatch):
     monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
     assert recorder._wait_for_new_clip(tmp_path, 3, 0) == final
     assert len(scanned) == 2  # Initial scan and replacement only.
+
+
+def test_obs_replay_ignores_an_old_file_replaced_at_the_candidate_path(tmp_path, monkeypatch):
+    import os
+
+    clock = [0.0]
+    candidate = tmp_path / "candidate.mp4"
+    final = tmp_path / "final.mkv"
+    candidate.write_bytes(b"fresh")
+    os.utime(candidate, (3, 3))
+
+    def sleep(delay):
+        clock[0] += delay
+        if not final.exists():
+            candidate.write_bytes(b"old")
+            os.utime(candidate, (1, 1))
+            final.write_bytes(b"completed replay")
+            os.utime(final, (4, 4))
+
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
+    assert recorder._wait_for_new_clip(tmp_path, 3, 2) == final
