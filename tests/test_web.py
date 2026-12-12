@@ -470,3 +470,18 @@ def test_failed_setup_finish_can_be_retried(app_client, monkeypatch):
     assert client.post("/api/finish-setup").json["ok"]
     assert not cfg.get("first_run")
     assert restarted == [True]
+
+
+def test_deleted_storage_total_counts_each_file_once(app_client, data_dir):
+    from aegis.clips import Clip
+
+    client, _, catalog, _ = app_client
+    video = data_dir / "shared.mp4"
+    video.write_bytes(b"123456")
+    catalog.add(Clip(id="first", path=str(video), created=1, deleted=True))
+    catalog.add(Clip(id="second", path=str(video), created=2, deleted=True))
+    catalog.add(Clip(id="missing", path=str(data_dir / "missing.mp4"), created=3, deleted=True))
+
+    result = client.get("/api/deleted-clips").get_json()
+    assert len(result["clips"]) == 3
+    assert result["total_bytes"] == 6

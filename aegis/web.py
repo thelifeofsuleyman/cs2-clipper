@@ -264,7 +264,14 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
 
     @app.get("/api/deleted-clips")
     def api_deleted_clips():
-        return jsonify(clips=[_clip_json(c) for c in catalog.list(deleted=True)])
+        clips = []
+        sizes = {}
+        for clip in catalog.list(deleted=True):
+            data = _clip_json(clip)
+            clips.append(data)
+            if data["size_bytes"] is not None:
+                sizes[Path(clip.path)] = data["size_bytes"]
+        return jsonify(clips=clips, total_bytes=sum(sizes.values()))
 
     @app.post("/api/deleted-clips/<clip_id>")
     def api_change_deleted_clip(clip_id: str):
