@@ -475,12 +475,16 @@ function openTab(tab) {
   $('#batchJobs').hidden = !exportsPage() || !$('#batchJobs').childElementCount;
   renderBatchSelection();
   if (exportsPage()) loadBatchJobs();
-  if (tab === 'logs') loadLogs();
-  else if (previous !== tab) {
+  if (tab === 'logs') {
+    loadLogs();
+    return;
+  }
+  if (previous !== tab) {
     $('#clipSearch').value = '';
     $('#clipFilter').value = 'all';
     renderClips();
   }
+  loadClips();
 }
 for (const b of $$('.rail button[data-tab]')) b.onclick = () => openTab(b.dataset.tab);
 
@@ -655,6 +659,7 @@ function matchesClipSearch(clip, terms) {
 let clipSearchTimer;
 function renderClips() {
   clearTimeout(clipSearchTimer);
+  if (!fingerprint) return;
   const query = $('#clipSearch').value.trim().toLowerCase();
   const terms = query ? query.split(/\\s+/) : [];
   const filter = $('#clipFilter').value;
