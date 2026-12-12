@@ -1235,8 +1235,14 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
   await loadClips(true);
   if (sameDialog && !dialog.open && generation === collectionGeneration && activePage === page &&
       document.activeElement === document.body) {
-    const card = $('#clipGrid').querySelector('.card[data-id="' + CSS.escape(id) + '"] .card-more summary');
-    (card || $('.rail button[data-tab=' + page + ']'))?.focus({preventScroll:true});
+    const grid = $('#clipGrid');
+    const card = grid.querySelector('.card[data-id="' + CSS.escape(id) + '"] .card-more summary');
+    const matchId = clipsById.get(id)?.match_id;
+    const match = page === 'matches' && matchId &&
+      grid.querySelector('.match-group[data-match="' + CSS.escape(matchId) + '"] > summary');
+    const target = [card, match].find(element => element && element.getClientRects().length) ||
+      $('.rail button[data-tab=' + page + ']');
+    target?.focus({preventScroll:true});
   }
 });
 $('#collectionFilter').onchange = event => {
