@@ -1526,12 +1526,15 @@ async function loadLogs() {
   }
   updateLogPosition();
 }
-let healthCounts = {};
 let healthRequest = 0;
 async function loadAppHealth(downloads = false) {
   const seq = ++healthRequest;
   const data = await api('/api/app-health' + (downloads ? '?downloads=1' : ''));
-  if (seq !== healthRequest || data.error) return;
+  if (seq !== healthRequest) return;
+  if (data.error) {
+    $('#healthMessage').textContent = data.error;
+    return;
+  }
   $('#healthEnabled').checked = data.enabled;
   $('#healthReport').hidden = !data.enabled;
   const total = data.latest_release_downloads;
@@ -1539,9 +1542,8 @@ async function loadAppHealth(downloads = false) {
   if (downloads) $('#healthMessage').textContent = data.download_error ?
     data.download_error + formatRetryTime(data.retry_at) :
     (total == null ? 'GitHub did not report a download count.' : 'Download count refreshed.');
-  healthCounts = data.counts || {};
   if (!data.enabled) return;
-  const n = healthCounts;
+  const n = data.counts || {};
   const stats = [
     ['Built-in capture starts', n.capture_ready],
     ['Average capture start', n.capture_ready ? Math.round(n.capture_start_ms / n.capture_ready) + ' ms' : '—'],
@@ -1553,6 +1555,7 @@ async function loadAppHealth(downloads = false) {
   ];
   $('#healthCounts').innerHTML = stats.map(([label, value]) =>
     '<div><dt>' + label + '</dt><dd>' + escape(value) + '</dd></div>').join('');
+  return n;
 }
 $('#appHealth').ontoggle = () => {
   if ($('#appHealth').open) loadAppHealth();
@@ -1562,7 +1565,10 @@ $('#healthEnabled').onchange = async () => {
   toggle.disabled = true;
   try {
     const result = await api('/api/config', jsonPost({metrics:{enabled:toggle.checked}}));
-    if (result.error) toast(result.error);
+    if (result.error) {
+      toggle.checked = !toggle.checked;
+      toast(result.error);
+    }
     $('#healthMessage').textContent = '';
     await loadAppHealth();
   } finally {
@@ -1571,10 +1577,10 @@ $('#healthEnabled').onchange = async () => {
 };
 $('#refreshDownloads').onclick = () => busy($('#refreshDownloads'), 'Checking…', () => loadAppHealth(true));
 $('#copyHealth').onclick = () => busy($('#copyHealth'), '', async () => {
-  await loadAppHealth();
-  if (!Object.keys(healthCounts).length) return;
+  const counts = await loadAppHealth();
+  if (!counts || !Object.keys(counts).length) return;
   try {
-    await navigator.clipboard.writeText(JSON.stringify(healthCounts, null, 2));
+    await navigator.clipboard.writeText(JSON.stringify(counts, null, 2));
     $('#healthMessage').textContent = 'App health report copied.';
   } catch {
     $('#healthMessage').textContent = 'Could not copy the app health report.';
