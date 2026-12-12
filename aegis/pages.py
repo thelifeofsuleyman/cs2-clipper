@@ -1242,6 +1242,7 @@ async function loadBatchJobs(force = false) {
     panel.hidden = !exportsPage() || !panel.childElementCount;
     return;
   }
+  const focused = panel.contains(document.activeElement) ? document.activeElement : null;
   batchRevision = data.revision;
   panel.hidden = !exportsPage() || !data.jobs.length;
   const labels = {queued:'Waiting for a break in CS2', working:'Preparing…', error:'Export failed'};
@@ -1261,6 +1262,13 @@ async function loadBatchJobs(force = false) {
       '</div><button data-remove-batch="' + id + '"' +
       (job.items.some(item => item.state === 'working') ? ' disabled' : '') + '>Remove batch</button></div>';
   }).join('') : '';
+  if (focused) {
+    const replacement = [...panel.querySelectorAll('a[href], button[data-remove-batch]')].find(control =>
+      control.getClientRects().length && !control.disabled &&
+      (focused.matches('a[href]') ? control.href === focused.href :
+        control.dataset.removeBatch === focused.dataset.removeBatch));
+    (replacement || $('.rail button[data-tab=' + activePage + ']'))?.focus({preventScroll:true});
+  }
   for (const link of panel.querySelectorAll('[data-export-clip]')) {
     link.onclick = async event => {
       event.preventDefault();
