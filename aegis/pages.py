@@ -597,7 +597,8 @@ $('#verifyConfirm').onclick = () => busy($('#verifyConfirm'), '', () => finishRe
 $('#verifyLater').onclick = () => busy($('#verifyLater'), '', () => finishReplayCheck('dismiss'));
 
 $('#saveReplay').onclick = () => busy($('#saveReplay'), 'Saving replay…', async () => {
-  const r = await api('/api/replay', {method:'POST'});
+  // The recorder can retry without audio before probing and cataloging the clip.
+  const r = await api('/api/replay', {method:'POST'}, 75000);
   if (!r.ok) toast(r.error || r.detail || 'Could not save the replay.');
   else {
     await loadClips(true);
