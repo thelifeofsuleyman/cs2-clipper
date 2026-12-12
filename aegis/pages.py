@@ -499,6 +499,7 @@ const cardPageSize = 48;
 let visibleCards = cardPageSize;
 let lastView = '';
 const selectedForExport = new Set();
+let exportViewIds = new Set();
 let batchRevision = '';
 let pendingBatchRequests = 0;
 let batchRequest = 0;
@@ -755,7 +756,6 @@ async function loadClips(force = false) {
     const clip = clipsById.get(id);
     if (!clip || clip.missing) selectedForExport.delete(id);
   }
-  renderBatchSelection();
   renderClips();
 }
 
@@ -817,6 +817,8 @@ function renderClips() {
     select.textContent = query ? 'Select search results' : 'Select collection';
     select.onclick = () => selectCollectionClips(clips);
   }
+  exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
+  renderBatchSelection();
   const sort = $('#clipSort').value;
   const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
   if (view !== lastView) visibleCards = cardPageSize;
@@ -1150,7 +1152,6 @@ function selectCollectionClips(clips) {
   }
   selectedForExport.clear();
   for (const id of ids) selectedForExport.add(id);
-  renderBatchSelection();
   renderClips();
 }
 
@@ -1219,7 +1220,12 @@ function renderBatchSelection() {
   const count = selectedForExport.size;
   $('#batchSelection').hidden = !exportsPage() || count === 0;
   const status = $('#batchCount');
-  const text = count + (count === 1 ? ' clip selected' : ' clips selected');
+  let outsideView = 0;
+  if (exportsPage()) {
+    for (const id of selectedForExport) if (!exportViewIds.has(id)) outsideView++;
+  }
+  const text = count + (count === 1 ? ' clip selected' : ' clips selected') +
+    (outsideView ? ' · ' + outsideView + ' outside this view' : '');
   if (status.textContent !== text) status.textContent = text;
 }
 $('#clearBatch').onclick = () => {
@@ -1325,7 +1331,6 @@ $('#queueBatch').onclick = () => busy($('#queueBatch'), 'Queuing…', async () =
   const result = await api('/api/batch-exports', jsonPost({clip_ids:ids, max_mb:Number($('#batchLimit').value)}));
   if (result.error) { toast(result.error); return; }
   for (const id of ids) selectedForExport.delete(id);
-  renderBatchSelection();
   renderClips();
   await loadBatchJobs(true);
 });
