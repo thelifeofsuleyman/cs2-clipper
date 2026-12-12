@@ -1346,6 +1346,8 @@ function clearShareCopy() {
   $('#downloadCopy').removeAttribute('href');
   $('#shareStatus').textContent = '';
   $('#viewQueuedExports').hidden = true;
+  $('#queueCopy').hidden = false;
+  $('#prepareCopy').hidden = false;
 }
 $('#shareDialog').onclose = clearShareCopy;
 $('#shareLimit').onchange = clearShareCopy;
@@ -1355,8 +1357,15 @@ function shareRequest(limit) {
 async function queueShare(clipId, payload, generation) {
   const result = await api('/api/batch-exports', jsonPost({clip_ids:[clipId], ...payload}));
   if (generation !== shareGeneration || !$('#shareDialog').open) return;
-  $('#shareStatus').textContent = result.error || 'Export queued. It will run when CS2 is between matches or closed.';
-  $('#viewQueuedExports').hidden = !result.job;
+  if (result.error || !result.job) {
+    $('#shareStatus').textContent = result.error || 'Could not queue the export.';
+    return;
+  }
+  $('#shareStatus').textContent = 'Export queued. It will run between matches or when CS2 closes.';
+  $('#viewQueuedExports').hidden = false;
+  $('#queueCopy').hidden = true;
+  $('#prepareCopy').hidden = true;
+  $('#viewQueuedExports').focus();
 }
 $('#queueCopy').onclick = () => busy($('#queueCopy'), 'Queuing…', async () => {
   $('#prepareCopy').disabled = true;
@@ -1387,6 +1396,7 @@ $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async 
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
       if (result.queue_required && generation === shareGeneration && $('#shareDialog').open) {
+        $('#shareStatus').textContent = 'CS2 is busy. Moving this export to the queue…';
         await queueShare(clip.id, payload, generation);
         return;
       }
