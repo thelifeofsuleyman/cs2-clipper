@@ -483,7 +483,7 @@ const selectedForExport = new Set();
 let batchRevision = '';
 let pendingBatchRequests = 0;
 let batchRequest = 0;
-let playerTrigger, playerClipId, playerClip, playerGeneration = 0, previewEnd;
+let playerTrigger, playerTriggerClip, playerClipId, playerClip, playerGeneration = 0, previewEnd;
 let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
 let collectionClip;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
@@ -1481,7 +1481,10 @@ const startSlider = $('#trimStart');
 const endSlider = $('#trimEnd');
 
 function playVideo(id, clip = clipsById.get(id)) {
-  if (!playerDialog.open) playerTrigger = document.activeElement;
+  if (!playerDialog.open) {
+    playerTrigger = document.activeElement;
+    playerTriggerClip = playerTrigger?.closest('.card')?.dataset.id;
+  }
   playerClipId = id;
   playerGeneration++;
   previewEnd = undefined;
@@ -1531,7 +1534,10 @@ playerDialog.onclose = () => {
   player.pause();
   player.removeAttribute('src');
   player.load();
-  const target = playerTrigger?.isConnected ? playerTrigger : $('.rail button[data-tab=clips]');
+  const replacement = playerTriggerClip &&
+    $('#clipGrid').querySelector('.card[data-id="' + CSS.escape(playerTriggerClip) + '"] [data-play]:enabled');
+  const target = [playerTrigger, replacement].find(element => element?.getClientRects().length) ||
+    $('.rail button[data-tab=' + activePage + ']');
   target?.focus();
 };
 
