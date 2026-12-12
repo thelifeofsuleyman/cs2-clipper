@@ -1770,6 +1770,7 @@ player.onerror = async () => {
 $('#playerRetry').onclick = () => playVideo(playerClipId, playerClip);
 $('#modalClose').onclick = () => playerDialog.close();
 playerDialog.onclose = () => {
+  if (playerDialog.open) return;
   playerGeneration++;
   previewEnd = undefined;
   player.pause();
