@@ -2163,7 +2163,12 @@ function showSettingsSection(section) {
     else link.removeAttribute('aria-current');
   }
   if (section === 'storage') refreshClipBudget();
-  if (reconnect && !$('#reconnect').open) revealSetting($('#oldClipFolder'));
+  if (reconnect) {
+    $('#reconnect').open = true;
+    if (savedSettings) requestAnimationFrame(() => {
+      if (location.hash === '#reconnect') revealSetting($('#oldClipFolder'));
+    });
+  }
   refreshAudio();
 }
 window.addEventListener('hashchange', () => showSettingsSection(location.hash.slice(1)));
