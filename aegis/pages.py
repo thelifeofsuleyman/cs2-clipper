@@ -226,6 +226,11 @@ dialog::backdrop{background:#000a}
 .panel-error{color:var(--warn)}
 .toast{pointer-events:none;max-width:min(560px,92vw)}
 button[aria-busy=true]{cursor:progress}
+@media(prefers-reduced-motion:reduce){
+  button,input,select,.card,.card .thumb .play,.toast{transition:none}
+  button:active{transform:none}
+  .toast,.toast.show{transform:translateX(-50%)}
+}
 @media(max-width:820px){
   header.topbar{flex-wrap:wrap;gap:8px;padding:9px 13px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:10px}
