@@ -525,8 +525,13 @@ function updateCaptureVisibility() {
   $('#capturePanel').hidden = !captureNeedsAttention;
   $('#saveReplay').hidden = !libraryPage;
 }
+const libraryViews = new Map();
+const libraryFilters = ['#clipSearch', '#clipFilter', '#clipSort'];
 function openTab(tab) {
   const previous = activePage;
+  if (previous !== tab && previous !== 'logs') {
+    libraryViews.set(previous, libraryFilters.map(id => $(id).value));
+  }
   activePage = tab;
   updateCaptureVisibility();
   for (const b of $$('.rail button[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
@@ -547,8 +552,8 @@ function openTab(tab) {
     return;
   }
   if (previous !== tab) {
-    $('#clipSearch').value = '';
-    $('#clipFilter').value = 'all';
+    const values = libraryViews.get(tab) || ['', 'all', 'newest'];
+    libraryFilters.forEach((id, index) => { $(id).value = values[index]; });
     renderClips();
   }
   loadClips();
