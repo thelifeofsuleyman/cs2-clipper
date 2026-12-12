@@ -406,6 +406,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </p>
   <p class=player-error id=playerError hidden><span id=playerErrorMessage role=status></span>
     <a class=settings-link id=playerDownload hidden>Download original</a>
+    <a class=settings-link id=playerReconnect hidden>Reconnect clips</a>
   </p>
   <div class=kill-timeline id=killTimeline hidden><span id=killTimelineLabel>Jump to a kill</span>
     <div class=kill-track id=killTrack role=group aria-labelledby=killTimelineLabel></div>
@@ -974,6 +975,10 @@ function canMergeClip(c) {
     !c.tags?.some(t => ['round-merge','manual-replay','trimmed'].includes(t));
 }
 
+function reconnectClipsLink() {
+  return '/setup?from=' + encodeURIComponent(activePage) + '#reconnect';
+}
+
 function clipCard(c) {
     const id = escape(c.id), title = escape(c.title || 'Untitled');
     const kill = c.kills === 5 ? 'ACE' : c.kills ? c.kills + 'K' : '';
@@ -993,8 +998,9 @@ function clipCard(c) {
       (exportsPage() ? '<label class=batch-picker><input type=checkbox data-batch-select' +
         (selectedForExport.has(c.id) ? ' checked' : '') + (c.missing ? ' disabled' : '') +
         ' aria-label="Select ' + title + ' for export">Select for export</label>' : '') +
-      '<div class=actions><button data-share' + (c.missing ? ' disabled' : '') +
-      '>Share</button><details class=card-more><summary>More</summary><div class=card-more-actions>' +
+      '<div class=actions>' + (c.missing
+        ? '<a href="' + reconnectClipsLink() + '">Reconnect clips</a>'
+        : '<button data-share>Share</button>') + '<details class=card-more><summary>More</summary><div class=card-more-actions>' +
       '<button class="fav ' + (c.favorite ? 'on' : '') +
       '" data-fav aria-pressed="' + Boolean(c.favorite) + '">' + (c.favorite ? 'Favorited' : 'Favorite') +
       '</button><button data-rename>Rename</button><button data-collection>Collections</button>' +
@@ -1083,7 +1089,7 @@ function bindCard(card) {
     }
   });
   const share = card.querySelector('[data-share]');
-  share.onclick = () => openShare(id);
+  if (share) share.onclick = () => openShare(id);
   const remove = card.querySelector('[data-delete]');
   remove.onclick = () => {
     busy(remove, '', async () => {
@@ -1559,6 +1565,7 @@ player.onerror = async () => {
   const download = $('#playerDownload');
   message.textContent = 'Could not play this clip.';
   download.hidden = true;
+  $('#playerReconnect').hidden = true;
   $('#playerError').hidden = false;
   $('#trimEditor').hidden = true;
   $('#killTimeline').hidden = true;
@@ -1570,7 +1577,9 @@ player.onerror = async () => {
     download.href = clipMedia(playerClipId, 'download');
     download.hidden = false;
   } else if (response?.status === 404) {
-    message.textContent = 'The clip file is missing. Reconnect its drive or relink the folder in Storage settings.';
+    message.textContent = 'The clip file is missing. If you moved it, reconnect its folder.';
+    $('#playerReconnect').href = reconnectClipsLink();
+    $('#playerReconnect').hidden = false;
   } else if (response?.status === 503) {
     message.textContent = 'The clip drive is unavailable. Reconnect it and open the clip again.';
   }
@@ -1955,7 +1964,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
       <div class=dialog-actions><button id=createBackup>Create backup</button><button id=restoreBackup>Restore backup</button></div>
       <p id=backupStatus role=status></p>
     </details>
-    <details>
+    <details id=reconnect>
       <summary>Reconnect moved clips</summary>
       <p class=hint>Enter the old and new folder paths. RoundLatch reconnects missing videos with matching filenames and subfolders.</p>
       <div class=row><label for=oldClipFolder>Original folder</label><input id=oldClipFolder spellcheck=false></div>
@@ -2144,6 +2153,8 @@ const settingsSection = $('#settingsSection');
 settingsSection.replaceChildren(...links.map(link => new Option(link.textContent, link.hash.slice(1))));
 settingsSection.onchange = () => { location.hash = settingsSection.value; };
 function showSettingsSection(section) {
+  const reconnect = section === 'reconnect';
+  if (reconnect) section = 'storage';
   if (!panels.some(panel => panel.id === section)) section = firstRun ? 'connection' : 'recording';
   settingsSection.value = section;
   for (const panel of panels) panel.hidden = panel.id !== section;
@@ -2152,6 +2163,7 @@ function showSettingsSection(section) {
     else link.removeAttribute('aria-current');
   }
   if (section === 'storage') refreshClipBudget();
+  if (reconnect && !$('#reconnect').open) revealSetting($('#oldClipFolder'));
   refreshAudio();
 }
 window.addEventListener('hashchange', () => showSettingsSection(location.hash.slice(1)));
