@@ -420,6 +420,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <p>Restore a clip or permanently delete its video to free space.</p>
   <ul id=deletedList></ul>
   <p id=deletedStatus role=status></p>
+  <button id=retryDeleted hidden>Retry</button>
   <button id=closeDeleted>Close</button>
 </dialog>
 <dialog class=dialog id=collectionDialog aria-labelledby=collectionTitle>
@@ -1081,12 +1082,23 @@ let lastDeleted;
 function changeDeletedClip(id, action) {
   return api('/api/deleted-clips/' + encodeURIComponent(id), jsonPost({action}));
 }
+let deletedRequest = 0;
 async function loadDeletedClips() {
+  const request = ++deletedRequest;
+  const status = $('#deletedStatus');
+  const retry = $('#retryDeleted');
+  retry.hidden = true;
+  status.textContent = 'Loading deleted clips…';
   const result = await api('/api/deleted-clips');
+  if (request !== deletedRequest) return;
+  if (result.error || !Array.isArray(result.clips)) {
+    status.textContent = result.error || 'Could not load deleted clips.';
+    retry.hidden = false;
+    return;
+  }
   const list = $('#deletedList');
   list.replaceChildren();
-  $('#deletedStatus').textContent = result.error || (result.clips.length ? '' : 'No deleted clips.');
-  if (result.error) return;
+  status.textContent = result.clips.length ? '' : 'No deleted clips.';
   for (const clip of result.clips) {
     const item = document.createElement('li');
     const title = document.createElement('p');
@@ -1103,6 +1115,7 @@ async function loadDeletedClips() {
           const response = await changeDeletedClip(clip.id, action);
           if (response.error) { $('#deletedStatus').textContent = response.error; return; }
           if (clip.id === lastDeleted) $('#undoDeleteBar').hidden = true;
+          item.remove();
           await Promise.all([loadDeletedClips(), loadClips(true)]);
         });
       };
@@ -1116,6 +1129,7 @@ $('#openDeleted').onclick = () => {
   $('#deletedDialog').showModal();
   loadDeletedClips();
 };
+$('#retryDeleted').onclick = loadDeletedClips;
 $('#closeDeleted').onclick = () => $('#deletedDialog').close();
 $('#undoDelete').onclick = () => busy($('#undoDelete'), '', async () => {
   const response = await changeDeletedClip(lastDeleted, 'restore');
