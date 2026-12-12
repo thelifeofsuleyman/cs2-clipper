@@ -1857,12 +1857,12 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     </select></div>
     <details>
       <summary>Clip limits by match mode</summary>
-      <p class=hint>Use −1 to follow the setting above, 0 to skip a mode, or a positive number to keep the highest-kill highlights per match. A stronger clip can replace a lower-ranked one. Favorites and collection clips are kept. Share ranked highlights manually.</p>
-      <div class=row><label for=limit_premier>Premier clips per match</label>
+      <p class=hint>Use −1 to follow the mode setting, 0 to skip the mode, or 1–20 to enable it and keep only its best highlights. Favorites and clips in collections are kept.</p>
+      <div class=row><label for=limit_premier>Premier clips per match<small id=limit_premier_summary></small></label>
         <input id=limit_premier type=number min=-1 max=20 step=1 value=-1></div>
-      <div class=row><label for=limit_competitive>Competitive clips per match</label>
+      <div class=row><label for=limit_competitive>Competitive clips per match<small id=limit_competitive_summary></small></label>
         <input id=limit_competitive type=number min=-1 max=20 step=1 value=-1></div>
-      <div class=row><label for=limit_deathmatch>Deathmatch clips per match</label>
+      <div class=row><label for=limit_deathmatch>Deathmatch clips per match<small id=limit_deathmatch_summary></small></label>
         <input id=limit_deathmatch type=number min=-1 max=20 step=1 value=-1></div>
     </details>
     <div class=row><label for=highlight_window>Footage around each kill<small id=highlightWindowHelp></small></label>
@@ -2147,6 +2147,18 @@ function renderSettings(status, type) {
     'Check five seconds of screen video outside a match. To check speaker audio, use Save replay while CS2 is open and playing sound.';
   $('#polish_en').disabled = prioritize;
   $('#effectsHint').textContent = prioritize ? 'Paused while Prioritize game FPS is on.' : '';
+  const highlightMode = $('#highlight_modes').value;
+  for (const mode of ['premier', 'competitive', 'deathmatch']) {
+    const limit = $('#limit_' + mode).valueAsNumber;
+    const excluded = mode === 'deathmatch' && highlightMode !== 'all';
+    const summary = highlightMode === 'off' ? 'Automatic highlights are off.' :
+      !Number.isInteger(limit) || limit < -1 || limit > 20 ? 'Enter a whole number from −1 to 20.' :
+      limit === 0 || (limit === -1 && excluded) ? 'Skipped.' :
+      limit === -1 ? 'Enabled · no match limit.' :
+      'Keep up to ' + limit + (limit === 1 ? ' highlight' : ' highlights') + ' per match.';
+    const text = $('#limit_' + mode + '_summary');
+    if (text.textContent !== summary) text.textContent = summary;
+  }
   const highlightWindow = $('#highlight_window').value;
   $('#highlightCustom').hidden = highlightWindow !== 'custom';
   const padding = {standard:'2 seconds before and 1 after.', competitive:'1 second before and 0.75 after.', custom:''};
