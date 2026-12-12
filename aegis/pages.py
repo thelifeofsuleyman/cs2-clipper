@@ -1530,7 +1530,7 @@ function updateTrimWindow() {
   $('#trimWindow').style.width = ((end - start) / player.duration * 100) + '%';
 }
 player.onloadedmetadata = () => {
-  if (!Number.isFinite(player.duration) || player.duration < 0.25) return;
+  if (!Number.isFinite(player.duration) || player.duration <= 0) return;
   const clip = playerClip;
   const markers = Array.isArray(clip?.kill_markers) ?
     clip.kill_markers.filter(m => m && Number.isFinite(m.time) && m.time >= 0 && m.time < player.duration) : [];
@@ -1552,6 +1552,10 @@ player.onloadedmetadata = () => {
   }
   $('#killTimeline').hidden = !markers.length;
   const max = Math.floor(player.duration * 100) / 100;
+  if (max <= 0.25) {
+    $('#trimEditor').hidden = true;
+    return;
+  }
   startSlider.max = endSlider.max = max;
   startSlider.value = 0;
   endSlider.value = max;
