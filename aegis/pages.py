@@ -780,14 +780,28 @@ function renderClips() {
   if (!clips.length) {
     const title = scope.length ? 'No matching clips' : collections ? 'No collections yet' : matches ? 'No match clips yet' :
       favorites ? 'No favorites yet' : 'Your clips will appear here';
-    const detail = scope.length ? 'Try another search or filter.' : collections ?
-      'Open a clip’s collections menu in the library to create a collection.' : matches ?
-      'Clips saved during a connected CS2 match appear here by map and round.' :
-      favorites ? 'Star a clip to find it here later.' :
+    const detail = scope.length ? 'Clear the search and filters to see your clips.' : collections ?
+      'Open a clip’s More menu and choose Collections.' : matches ?
+      'Clips captured during a connected CS2 match appear here by round.' :
+      favorites ? 'Open a clip’s More menu and choose Favorite.' :
       'Play a match to start filling your library.';
+    const action = scope.length ? '<button type=button data-clear-filters>Clear filters</button>' :
+      activePage !== 'clips' ? '<button type=button data-open-library>Open clip library</button>' :
+      '<a href="/setup#capture-test">Test recording</a>';
     g.innerHTML = '<div class=empty><span class=empty-symbol>' + ic(favorites ? 'star' : 'film') + '</span><strong>' + title +
-      '</strong><div class=sub>' + detail + '</div>' + (!favorites && !exportsPage() && !scope.length ?
-        '<a href="/setup#capture-test">Test your recording setup</a>' : '') + '</div>';
+      '</strong><div class=sub>' + detail + '</div>' + action + '</div>';
+    const clear = g.querySelector('[data-clear-filters]');
+    if (clear) clear.onclick = () => {
+      $('#clipSearch').value = '';
+      $('#clipFilter').value = 'all';
+      renderClips();
+      $('#clipSearch').focus();
+    };
+    const open = g.querySelector('[data-open-library]');
+    if (open) open.onclick = () => {
+      openTab('clips');
+      $('.rail button[data-tab=clips]').focus();
+    };
     return;
   }
   if (matches) {
