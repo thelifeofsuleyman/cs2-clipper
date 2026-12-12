@@ -82,6 +82,7 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
   min-height:48vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 .empty .ico{width:46px;height:46px;stroke:var(--faint);margin-bottom:8px}
 .empty .sub{font-size:12.5px;color:var(--faint);max-width:380px}
+.diagnostic-copy{width:100%;min-height:110px;resize:vertical;background:var(--panel);color:var(--txt);padding:8px;border:1px solid var(--line);border-radius:var(--r)}
 .logbox{background:#07090d;border:1px solid var(--line);border-radius:var(--r2);padding:16px 18px;
   font-family:'Cascadia Mono',Consolas,monospace;font-size:12.5px;line-height:1.7;color:#b8c0cc;
   height:clamp(150px,52vh,540px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -385,6 +386,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <button class=ghost id=copyDiagnostics>Copy recorder diagnostics</button>
       <a class=settings-link href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml" target=_blank rel=noopener>Report a recording issue</a>
     </div>
+    <textarea class=diagnostic-copy id=diagnosticCopy aria-label="Recorder diagnostics" readonly hidden></textarea>
     <p class=library-count id=footStatus></p>
     <div class=bar>
       <h2>Recorder log</h2>
@@ -1582,11 +1584,21 @@ $('#copyHealth').onclick = () => busy($('#copyHealth'), '', async () => {
 $('#copyDiagnostics').onclick = () => busy($('#copyDiagnostics'), 'Copying…', async () => {
   const diagnostics = await api('/api/diagnostics');
   if (diagnostics.error) { toast(diagnostics.error); return; }
+  const text = JSON.stringify(diagnostics, null, 2);
+  const fallback = $('#diagnosticCopy');
   try {
-    await navigator.clipboard.writeText(JSON.stringify(diagnostics, null, 2));
+    await navigator.clipboard.writeText(text);
+    fallback.hidden = true;
+    fallback.value = '';
     toast('Recorder diagnostics copied.');
   } catch {
-    toast('Could not copy recorder diagnostics.');
+    fallback.value = text;
+    fallback.hidden = false;
+    if (activePage === 'logs') {
+      fallback.focus();
+      fallback.select();
+    }
+    toast('Copy the selected diagnostics with Ctrl+C.');
   }
 });
 
