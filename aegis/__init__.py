@@ -19,5 +19,5 @@ Package layout:
   app         - process entry: engine + dashboard + system tray
 """
 
-__version__ = "2.1.44"
+__version__ = "2.1.45"
 APP_NAME = "RoundLatch"
