@@ -2466,6 +2466,10 @@ function showInvalidSetting(input, detail) {
   return false;
 }
 async function save() {
+  if (!savedSettings) {
+    message('#saveOut', 'Load settings before saving changes.', 'err');
+    return false;
+  }
   const snapshot = readSettings();
   const obs = snapshot.recording.backend === 'obs';
   const budget = $('#clipBudget');
@@ -2702,7 +2706,11 @@ function testClip(button, capture) {
   });
 }
 $('#captureBtn').onclick = () => testClip($('#captureBtn'), true);
-$('#checkReplay').onclick = () => busy($('#checkReplay'), '', async () => {
+$('#checkReplay').onclick = () => runSettings($('#checkReplay'), 'Starting…', async () => {
+  if (!savedSettings) {
+    message('#testOut', 'Load settings before starting the replay check.', 'err');
+    return;
+  }
   if (firstRun) {
     message('#testOut', 'Finish setup to start the live replay check.');
     return;
