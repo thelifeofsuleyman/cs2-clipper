@@ -2263,7 +2263,7 @@ function revealSetting(target) {
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'center'});
 }
-finder.oninput = () => {
+function renderSettingResults() {
   results.replaceChildren();
   const query = finder.value.trim().toLowerCase();
   if (!query) return;
@@ -2286,7 +2286,11 @@ finder.oninput = () => {
     }
   }
   if (!results.childElementCount) results.textContent = 'No settings found. Try a shorter search.';
+}
+finder.oninput = event => {
+  if (!event.isComposing) renderSettingResults();
 };
+finder.oncompositionend = renderSettingResults;
 finder.closest('[role="search"]').addEventListener('keydown', event => {
   if (event.isComposing) return;
   if (event.key === 'Escape' && finder.value) {
