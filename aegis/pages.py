@@ -742,10 +742,12 @@ function renderClips() {
 
 function bindRoundMerge(button, clipIds) {
   button.onclick = () => busy(button, 'Merging…', async () => {
+    const page = activePage;
+    const generation = playerGeneration;
     const result = await api('/api/merge-round', jsonPost({clip_ids:clipIds}), 180000);
-    if (result.error) { toast(result.error); return; }
-    await loadClips(true);
-    playVideo(result.clip.id);
+    if (!result.ok) { toast(result.error || 'Could not merge these clips.'); return; }
+    loadClips(true);
+    if (activePage === page && playerGeneration === generation) playVideo(result.clip.id, result.clip);
     toast('Merged round clip saved. Original clips kept.');
   });
 }
@@ -1457,8 +1459,8 @@ $('#saveTrim').onclick = () => busy($('#saveTrim'), 'Saving copy…', async () =
     else toast(message);
     return;
   }
-  await loadClips(true);
-  if (playerDialog.open && playerGeneration === generation) playVideo(result.clip.id);
+  loadClips(true);
+  if (playerDialog.open && playerGeneration === generation) playVideo(result.clip.id, result.clip);
   toast('Trimmed copy saved.');
 }).finally(() => {
   if (playerDialog.open && !$('#trimEditor').hidden) updateTrimWindow();
