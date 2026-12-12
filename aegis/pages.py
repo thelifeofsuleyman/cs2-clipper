@@ -1880,20 +1880,20 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </section>
   <section class=step id=sharing data-settings-panel hidden>
     <h2>Sharing destinations</h2>
-    <p class=hint>Connect a destination to share clips from your library.</p>
-    <div class=row><label for=automatic_share>Send automatic highlights<small>Turn off to share only when you use the Share menu.</small></label>
+    <p class=hint id=sharingSummary role=status></p>
+    <div class=row><label for=automatic_share>Send automatic highlights<small>Turn off to send clips only when you choose Share. Match highlights kept by a per-mode limit are always shared manually.</small></label>
       <input id=automatic_share type=checkbox checked>
     </div>
-      <details><summary>Telegram</summary>
+      <details><summary>Telegram <span class=library-count id=tg_summary></span></summary>
         <div class=row><label for=tg_en>Send to Telegram</label><input type=checkbox id=tg_en></div>
         <div class=row><label for=tg_token>Bot token</label><input id=tg_token type=password></div>
         <div class=row><label for=tg_chat>Chat ID</label><input id=tg_chat placeholder="-100…"></div>
       </details>
-      <details><summary>Discord</summary>
+      <details><summary>Discord <span class=library-count id=dc_summary></span></summary>
         <div class=row><label for=dc_en>Send to Discord</label><input type=checkbox id=dc_en></div>
         <div class=row><label for=dc_url>Webhook URL</label><input id=dc_url type=password></div>
       </details>
-      <details><summary>YouTube</summary>
+      <details><summary>YouTube <span class=library-count id=yt_summary></span></summary>
         <div class=row><label for=yt_en>Send to YouTube</label><input type=checkbox id=yt_en></div>
         <div class=row><label for=yt_secrets>OAuth credential file</label><input id=yt_secrets placeholder="client_secrets.json"></div>
         <div class=row><label for=yt_privacy>Privacy</label><select id=yt_privacy><option>unlisted</option><option>private</option><option>public</option></select></div>
@@ -2164,6 +2164,23 @@ function renderSettings(status, type) {
   const padding = {standard:'2 seconds before and 1 after.', competitive:'1 second before and 0.75 after.', custom:''};
   $('#highlightWindowHelp').textContent = [padding[highlightWindow],
     obs ? '' : 'Built-in clips can include extra footage at segment boundaries.'].filter(Boolean).join(' ');
+  let enabledTargets = 0;
+  let readyTargets = 0;
+  for (const [target, fields] of [['tg', ['tg_token', 'tg_chat']], ['dc', ['dc_url']], ['yt', ['yt_secrets']]]) {
+    const enabled = $('#' + target + '_en').checked;
+    const ready = enabled && fields.every(id => $('#' + id).value.trim());
+    if (enabled) enabledTargets++;
+    if (ready) readyTargets++;
+    const status = $('#' + target + '_summary');
+    const summary = enabled ? (ready ? '· Configured' : '· Details needed') : '· Off';
+    if (status.textContent !== summary) status.textContent = summary;
+  }
+  const sharing = $('#sharingSummary');
+  const sharingText = !enabledTargets ? 'Clips stay on this PC until you choose to share them.' :
+    readyTargets < enabledTargets ? 'Some enabled destinations still need details.' :
+    $('#automatic_share').checked ? 'New highlights can be sent to your enabled destinations.' :
+    'Clips are sent only when you choose to share them.';
+  if (sharing.textContent !== sharingText) sharing.textContent = sharingText;
   if (!savedSettings) return;
   const dirty = hasChanges();
   $('#finishBtn').disabled = settingsBusy || (!firstRun && !dirty);
