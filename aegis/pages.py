@@ -2025,6 +2025,7 @@ if (Object.hasOwn(dashboardTabs, initialTab) && initialTab !== 'clips') {
   openTab(initialTab);
   loadStatus();
 } else refreshVisibleDashboard();
+if (initialTab === 'deleted') $('#openDeleted').click();
 if (%AUTO_UPDATE%) checkUpdate();
 setInterval(() => { if (!document.hidden && !backgrounded) loadStatus(); }, 3000);
 setInterval(() => {
@@ -2178,6 +2179,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=foot>
       <span class=statusline id=budgetUsage role=status>Storage usage has not been checked.</span>
       <button class=ghost id=refreshBudget type=button>Refresh usage</button>
+      <a class=settings-link id=reviewDeleted href="/#deleted" hidden>Review recently deleted</a>
     </div>
     <details>
       <summary>Back up or restore the library</summary>
@@ -2442,6 +2444,7 @@ async function loadExisting() {
   firstRun = c.first_run;
   $('#settingsTitle').textContent = firstRun ? 'Set up RoundLatch' : 'RoundLatch settings';
   $('#backToLibrary').hidden = firstRun;
+  $('#reviewDeleted').hidden = firstRun;
   $('#finishBtn').textContent = firstRun ? 'Finish setup' : 'Save settings';
   $('#rec_backend').value = r.backend === 'obs' ? 'obs' : 'builtin';
   $('#rec_preset').value = r.preset || 'medium';
@@ -2806,9 +2809,11 @@ const returnTab = new URLSearchParams(location.search).get('from');
 if (['matches', 'collections', 'favorites', 'logs'].includes(returnTab)) {
   $('#backToLibrary').href = '/#' + returnTab;
 }
-$('#backToLibrary').onclick = event => {
-  if ((hasChanges() || settingsBusy) && !confirm('Leave settings? Any unsaved changes will be lost.')) event.preventDefault();
-};
+for (const link of [$('#backToLibrary'), $('#reviewDeleted')]) {
+  link.onclick = event => {
+    if ((hasChanges() || settingsBusy) && !confirm('Leave settings? Any unsaved changes will be lost.')) event.preventDefault();
+  };
+}
 $('#scanBtn').onclick = () => runSettings($('#scanBtn'), 'Scanning…', detect);
 $('#connectBtn').onclick = () => runSettings($('#connectBtn'), 'Connecting…', async () => {
   const path = $('#cs2_cfg_dir').value.trim();
