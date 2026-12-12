@@ -120,3 +120,30 @@ jobs:
             assets+=("AegisClipper-Setup.exe#Installer for automatic upgrades from Aegis Clipper")
           fi
           gh release create "$RELEASE_TAG" --verify-tag --title "RoundLatch $RELEASE_TAG" --generate-notes "${assets[@]}"
+      - name: Keep the newest public release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          latest=$(gh api "repos/$GH_REPO/releases/latest")
+          if ! jq -e --arg tag "$RELEASE_TAG" '
+            .tag_name == $tag and
+            (["RoundLatch-Setup.exe", "RoundLatch-portable.zip"] -
+             [.assets[] | select(.state == "uploaded" and .size > 0) | .name] | length == 0)
+          ' <<< "$latest" > /dev/null; then
+            echo "This run did not publish the latest release with both Windows packages."
+            exit 1
+          fi
+          published=$(jq -r '.published_at' <<< "$latest")
+          older=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg cutoff "$published" --arg tag "$RELEASE_TAG" '
+              .[] | select(.tag_name != $tag and .draft == false and
+                           .published_at != null and .published_at < $cutoff) | .id
+            ')
+          while IFS= read -r id; do
+            if [[ -n "$id" ]]; then
+              gh api --method DELETE "repos/$GH_REPO/releases/$id"
+            fi
+          done <<< "$older"
