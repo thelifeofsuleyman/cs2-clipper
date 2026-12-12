@@ -442,6 +442,7 @@ const ic=n=>`<svg class=ico viewBox="0 0 24 24">${ICONS[n]||''}</svg>`;
 const PLAY=`<div class=play><div class=pbtn>${ic('play')}</div></div>`;
 let library = [], activePage = 'clips', clipRequest = 0, fingerprint = '';
 let libraryRevision = '';
+let clipsById = new Map();
 const cardPageSize = 48;
 let visibleCards = cardPageSize;
 let lastView = '';
@@ -450,7 +451,7 @@ let batchRevision = '';
 let pendingBatchRequests = 0;
 let batchRequest = 0;
 let playerTrigger, playerClipId, playerClip, playerGeneration = 0, previewEnd;
-let shareId, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
+let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
 let collectionClip;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -648,8 +649,10 @@ async function loadClips(force = false) {
   const version = JSON.stringify(r.clips);
   if (!force && version === fingerprint) return;
   library = r.clips;
+  clipsById = new Map(library.map(clip => [clip.id, clip]));
   for (const id of selectedForExport) {
-    if (!library.some(clip => clip.id === id && !clip.missing)) selectedForExport.delete(id);
+    const clip = clipsById.get(id);
+    if (!clip || clip.missing) selectedForExport.delete(id);
   }
   renderBatchSelection();
   fingerprint = version;
@@ -892,7 +895,7 @@ function bindCard(card) {
     const r = await api(clipApi(id), jsonPost({title: text}));
     if (r.error) { title.textContent = title.dataset.title; toast(r.error); }
     else {
-      const clip = library.find(c => c.id === id);
+      const clip = clipsById.get(id);
       if (clip) {
         clip.title = r.title;
         clipSearchText.delete(clip);
@@ -904,7 +907,7 @@ function bindCard(card) {
   favorite.onclick = () => busy(favorite, '', async () => {
     const r = await api(clipApi(id), jsonPost({favorite: favorite.getAttribute('aria-pressed') !== 'true'}));
     if (r.error) { toast(r.error); return; }
-    const clip = library.find(c => c.id === id);
+    const clip = clipsById.get(id);
     if (clip) clip.favorite = r.favorite;
     favorite.classList.toggle('on', r.favorite);
     favorite.setAttribute('aria-pressed', r.favorite);
@@ -928,7 +931,7 @@ function allCollections() {
   return [...new Set(library.flatMap(clip => clip.collections || []))].sort((a, b) => a.localeCompare(b));
 }
 function openCollections(id) {
-  const clip = library.find(c => c.id === id);
+  const clip = clipsById.get(id);
   if (!clip) return;
   collectionClip = id;
   $('#collectionClipTitle').textContent = clip.title || 'Untitled';
@@ -1120,9 +1123,9 @@ $('#clipFilter').onchange = renderClips;
 $('#clipSort').onchange = renderClips;
 $('#closeShare').onclick = () => $('#shareDialog').close();
 $('#downloadClip').onclick = () => $('#shareDialog').close();
-function openShare(id, selection, clip = library.find(c => c.id === id)) {
+function openShare(id, selection, clip = clipsById.get(id)) {
   if (!clip) return;
-  shareId = id;
+  shareClip = clip;
   shareWindow = selection;
   shareGeneration++;
   clearShareCopy();
@@ -1162,7 +1165,7 @@ $('#queueCopy').onclick = () => busy($('#queueCopy'), 'Queuing…', async () => 
   $('#prepareCopy').disabled = true;
   $('#shareLimit').disabled = true;
   try {
-    await queueShare(shareId, shareRequest(Number($('#shareLimit').value)), shareGeneration);
+    await queueShare(shareClip.id, shareRequest(Number($('#shareLimit').value)), shareGeneration);
   } finally {
     $('#prepareCopy').disabled = false;
     $('#shareLimit').disabled = false;
@@ -1175,7 +1178,7 @@ $('#viewQueuedExports').onclick = () => {
 };
 $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async () => {
   clearShareCopy();
-  const clip = library.find(c => c.id === shareId);
+  const clip = shareClip;
   const generation = shareGeneration;
   const limit = Number($('#shareLimit').value);
   const payload = shareRequest(limit);
@@ -1216,7 +1219,7 @@ $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async 
   }
 });
 $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
-  const id = shareId;
+  const id = shareClip.id;
   $('#shareDialog').close();
   const r = await api(clipApi(id) + '/share', {method:'POST'}, 320000);
   const statuses = Object.entries(r.results || {}).filter(([name]) => name !== 'gallery');
@@ -1312,7 +1315,7 @@ const playerDialog = $('#modal');
 const startSlider = $('#trimStart');
 const endSlider = $('#trimEnd');
 
-function playVideo(id, clip = library.find(item => item.id === id)) {
+function playVideo(id, clip = clipsById.get(id)) {
   if (!playerDialog.open) playerTrigger = document.activeElement;
   playerClipId = id;
   playerGeneration++;
