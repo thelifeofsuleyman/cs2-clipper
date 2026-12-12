@@ -495,6 +495,7 @@ const PLAY=`<div class=play><div class=pbtn>${ic('play')}</div></div>`;
 let library = [], activePage = 'clips', clipRequest = 0;
 let libraryRevision = '';
 let clipsById = new Map();
+let collectionNames;
 const cardPageSize = 48;
 let visibleCards = cardPageSize;
 let lastView = '';
@@ -751,6 +752,7 @@ async function loadClips(force = false) {
   if (!force && r.revision === libraryRevision) return;
   libraryRevision = r.revision;
   library = r.clips;
+  collectionNames = undefined;
   clipsById = new Map(library.map(clip => [clip.id, clip]));
   for (const id of selectedForExport) {
     const clip = clipsById.get(id);
@@ -787,8 +789,10 @@ function renderClips() {
   if (collections) {
     const current = chooser.value;
     const names = allCollections();
-    chooser.replaceChildren(...names.map(name => new Option(name, name)));
-    if (names.includes(current)) chooser.value = current;
+    if (chooser.options.length !== names.length || names.some((name, index) => chooser.options[index].value !== name)) {
+      chooser.replaceChildren(...names.map(name => new Option(name, name)));
+      if (names.includes(current)) chooser.value = current;
+    }
   }
   const scope = favorites ? library.filter(c => c.favorite) : matches ? library.filter(c => c.match_id) :
     collections ? library.filter(c => c.collections?.includes(chooser.value)) : library;
@@ -1110,7 +1114,8 @@ function bindCard(card) {
 }
 
 function allCollections() {
-  return [...new Set(library.flatMap(clip => clip.collections || []))].sort((a, b) => a.localeCompare(b));
+  collectionNames ??= [...new Set(library.flatMap(clip => clip.collections || []))].sort((a, b) => a.localeCompare(b));
+  return collectionNames;
 }
 function openCollections(id) {
   const clip = clipsById.get(id);
