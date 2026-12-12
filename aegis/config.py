@@ -127,10 +127,13 @@ class Config:
                 node = node.setdefault(part, {})
             node[parts[-1]] = value
 
-    def update(self, patch: dict[str, Any]) -> None:
-        """Merge a nested patch dict (used by the wizard form handler)."""
+    def update(self, patch: dict[str, Any], *, persist: bool = False) -> None:
+        """Merge a nested patch, publishing it only after any required write."""
         with self._lock:
-            self._data = _deep_merge(self._data, patch)
+            updated = _deep_merge(self._data, patch)
+            if persist:
+                paths.atomic_write_text(paths.config_file(), json.dumps(updated, indent=2))
+            self._data = updated
 
     def as_dict(self) -> dict[str, Any]:
         return copy.deepcopy(self._data)

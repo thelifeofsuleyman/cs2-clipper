@@ -599,8 +599,12 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
             if type(budget) is not int or not 0 <= budget <= 4096:
                 return jsonify(error="Choose a whole-number storage budget between 0 and 4096 GiB."), 400
         before = cfg.as_dict()
-        cfg.update(patch)
-        cfg.save()
+        try:
+            cfg.update(patch, persist=True)
+        except OSError as exc:
+            if paths.disk_full(exc):
+                return jsonify(error="The settings drive is full. Free some space and try again."), 507
+            return jsonify(error="Could not save settings. Check that the settings drive is writable."), 503
         if "metrics" in patch:
             engine.health.flush()
         recording = cfg.get("recording")

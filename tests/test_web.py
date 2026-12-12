@@ -375,3 +375,21 @@ def test_clip_edit_reports_full_library_drive(app_client, data_dir, monkeypatch)
     assert response.status_code == 507
     assert "Free some space" in response.json["error"]
     assert catalog.get("example").title == "Original"
+
+
+def test_failed_settings_write_keeps_running_configuration(app_client, monkeypatch):
+    import errno
+    from aegis import paths
+
+    client, cfg, _, _ = app_client
+    before = cfg.as_dict()
+    on_disk = paths.config_file().read_bytes()
+
+    def fail(*args):
+        raise OSError(errno.ENOSPC, "disk full")
+
+    monkeypatch.setattr(paths, "atomic_write_text", fail)
+    response = client.post("/api/config", json={"recording": {"clip_seconds": 45}})
+    assert response.status_code == 507
+    assert cfg.as_dict() == before
+    assert paths.config_file().read_bytes() == on_disk
