@@ -371,6 +371,10 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <button id=retryBatchLoad type=button>Retry exports</button>
     </div>
     <section id=batchJobs hidden aria-label="After-match exports"></section>
+    <div class=bar id=clipRefreshNotice hidden>
+      <span class=library-count id=clipRefreshMessage role=status></span>
+      <button type=button id=retryClipRefresh>Retry library refresh</button>
+    </div>
     <div class=grid id=clipGrid><div class=loading-msg>
       <span id=clipLoadMessage role=status>Loading clips…</span>
       <button class=btn id=retryClips type=button hidden>Retry</button>
@@ -764,18 +768,23 @@ async function loadClips(force = false) {
     pendingClipRequests--;
   }
   if (seq !== clipRequest || (!force && clipGridHasFocus())) return;
-  if (r.unchanged) return;
+  if (r.unchanged) {
+    showClipRefreshError('');
+    return;
+  }
   if (r.error || !Array.isArray(r.clips) || typeof r.revision !== 'string' || !r.revision) {
     const error = r.error || 'Could not load the clip library.';
     if (!libraryRevision) {
       const status = $('#clipLoadMessage');
       if (status.textContent !== error) status.textContent = error;
       $('#retryClips').hidden = false;
-    } else if (force) {
-      toast(error);
+    } else {
+      showClipRefreshError(error);
+      if (force) toast(error);
     }
     return;
   }
+  showClipRefreshError('');
   if (!force && r.revision === libraryRevision) return;
   libraryRevision = r.revision;
   library = r.clips;
@@ -789,6 +798,13 @@ async function loadClips(force = false) {
   renderClips();
 }
 
+function showClipRefreshError(error) {
+  const message = $('#clipRefreshMessage');
+  const text = error ? 'Showing the last loaded clips. ' + error : '';
+  if (message.textContent !== text) message.textContent = text;
+  $('#clipRefreshNotice').hidden = !error;
+}
+$('#retryClipRefresh').onclick = () => busy($('#retryClipRefresh'), 'Retrying…', () => loadClips(true));
 $('#retryClips').onclick = () => busy($('#retryClips'), 'Retrying…', () => loadClips(true));
 
 const clipSearchText = new WeakMap();
