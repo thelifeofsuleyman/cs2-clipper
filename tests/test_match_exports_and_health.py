@@ -88,6 +88,7 @@ def test_batch_starts_after_gameover_and_exports_individual_files(app_client, da
     engine.handle_payload({"provider": {"steamid": "owner"}, "map": {"phase": "gameover"}})
     bundle = client.get(f"/exports/{job_id}/zip")
     assert bundle.status_code == 200
+    assert bundle.content_length == len(bundle.data)
     with ZipFile(io.BytesIO(bundle.data)) as archive:
         assert [archive.read(name) for name in archive.namelist()] == [b"small video", b"fitted video"]
     bundle.close()

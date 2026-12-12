@@ -431,11 +431,16 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
     @app.get("/exports/<job_id>/<int:index>")
     def download_batch_clip(job_id: str, index: int):
         found = exports.download(job_id, index)
-        if found and found[0].is_file():
-            source, name = found
+        if not found:
+            return "not found", 404
+        source, name = found
+        try:
             return send_file(source, download_name=name, as_attachment=True,
                              mimetype=_VIDEO_MIME[source.suffix], conditional=True)
-        return "not found", 404
+        except FileNotFoundError:
+            return "not found", 404
+        except OSError:
+            return "The export file is unavailable.", 503
 
     @app.get("/exports/<job_id>/zip")
     def download_batch_zip(job_id: str):
@@ -448,8 +453,16 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
                 return jsonify(error="Could not package these exports. Check free disk space."), 503
             if not archive:
                 return "Export batch is unavailable.", 404
-            return send_file(archive, download_name="RoundLatch-exports.zip",
-                             as_attachment=True, mimetype="application/zip")
+            try:
+                size = archive.seek(0, 2)
+                archive.seek(0)
+                response = send_file(archive, download_name="RoundLatch-exports.zip",
+                                     as_attachment=True, mimetype="application/zip")
+            except BaseException:
+                archive.close()
+                raise
+            response.content_length = size
+            return response
 
         return run_media_job(package, clip_edit)
 
