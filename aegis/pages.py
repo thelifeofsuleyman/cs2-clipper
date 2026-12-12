@@ -429,6 +429,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     </div>
     <div class=dialog-actions>
       <button id=previewTrim>Preview selection</button>
+      <button class=ghost id=resetTrim disabled>Reset selection</button>
       <button id=shareTrim disabled>Share selection</button>
       <button class=primary id=saveTrim disabled>Save trimmed copy</button>
     </div>
@@ -1645,6 +1646,7 @@ function updateTrimWindow() {
   const trimmed = start !== 0 || end !== Number(endSlider.max);
   save.disabled = !trimmed || save.getAttribute('aria-busy') === 'true';
   $('#shareTrim').disabled = !trimmed;
+  $('#resetTrim').disabled = !trimmed;
   const clip = playerClip;
   const length = Number((end - start).toFixed(2));
   const estimate = trimmed && clip?.size_bytes
@@ -1705,6 +1707,14 @@ startSlider.oninput = () => setTrimBoundary(startSlider, startSlider.valueAsNumb
 endSlider.oninput = () => setTrimBoundary(endSlider, endSlider.valueAsNumber, true);
 $('#markStart').onclick = () => setTrimBoundary(startSlider, player.currentTime, true);
 $('#markEnd').onclick = () => setTrimBoundary(endSlider, player.currentTime, true);
+$('#resetTrim').onclick = () => {
+  if (previewEnd !== undefined) player.pause();
+  previewEnd = undefined;
+  startSlider.value = 0;
+  endSlider.value = endSlider.max;
+  updateTrimWindow();
+  startSlider.focus({preventScroll:true});
+};
 $('#previewTrim').onclick = () => {
   previewEnd = endSlider.valueAsNumber;
   player.currentTime = startSlider.valueAsNumber;
