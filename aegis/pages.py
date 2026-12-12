@@ -2143,7 +2143,8 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </div>
   <div class=settings-actions>
     <span class=statusline id=saveOut role=status>Loading settings…</span>
-    <div class=foot><button class=ghost id=discardBtn hidden>Discard changes</button>
+    <div class=foot><button class=ghost id=retrySettings type=button hidden>Retry loading</button>
+      <button class=ghost id=discardBtn hidden>Discard changes</button>
       <button class=primary id=finishBtn disabled>Save settings</button></div>
   </div>
 </main>
@@ -2295,7 +2296,12 @@ async function detect() {
 }
 async function loadExisting() {
   const c = await api('/api/config');
-  if (c.error) { message('#saveOut', c.error, 'err'); return; }
+  if (c.error || typeof c.first_run !== 'boolean' || !c.recording) {
+    message('#saveOut', c.error || 'Could not load settings.', 'err');
+    $('#retrySettings').hidden = Boolean(savedSettings);
+    return;
+  }
+  $('#retrySettings').hidden = true;
   const r = c.recording || {}, o = c.obs || {}, e = c.engine || {}, u = c.uploads || {};
   const tg = u.telegram || {}, dc = u.discord || {}, yt = u.youtube || {};
   firstRun = c.first_run;
@@ -2655,6 +2661,7 @@ $('#browseClips').onclick = () => runSettings($('#browseClips'), 'Choosing…', 
     renderSettings();
   }
 });
+$('#retrySettings').onclick = () => runSettings($('#retrySettings'), 'Loading…', loadExisting);
 $('#discardBtn').onclick = () => runSettings($('#discardBtn'), 'Restoring…', loadExisting);
 const returnTab = new URLSearchParams(location.search).get('from');
 if (['matches', 'collections', 'favorites', 'logs'].includes(returnTab)) {
