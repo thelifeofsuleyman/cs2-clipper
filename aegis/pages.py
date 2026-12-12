@@ -1771,7 +1771,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=row><label for=rec_clip>Manual replay length<small>Seconds saved by Save replay.</small></label><input type=number id=rec_clip min=5 max=120 value=30></div>
     <div class=row><label for=rec_window>Capture only the CS2 window<small>Pauses when you switch away. Use CS2-only audio to keep other apps out of recordings.</small></label>
       <input type=checkbox id=rec_window></div>
-    <div class=row><label for=audio_source>Recording audio<small>CS2 only uses Windows 11 process audio. Desktop captures sounds from the default playback device.</small></label>
+    <div class=row><label for=audio_source>Recording audio<small id=audioSourceHelp></small></label>
       <select id=audio_source><option value=off>Off</option><option value=cs2>CS2 only</option><option value=desktop>Desktop audio</option></select></div>
     <div class=row id=audioControls hidden>
       <div><label for=audioMeter>Live audio level</label><p class=hint id=audioStatus role=status></p></div>
@@ -2122,9 +2122,14 @@ function renderSettings(status, type) {
   const windowOnly = !obs && $('#rec_window').checked;
   $('#captureBtn').hidden = obs || windowOnly;
   $('#rec_gate').disabled = windowOnly;
-  $('#audio_source').querySelector('option[value="desktop"]').disabled = windowOnly;
-  if (windowOnly && $('#audio_source').value === 'desktop') $('#audio_source').value = 'off';
-  $('#audioControls').hidden = obs || $('#audio_source').value === 'off';
+  const audioSource = $('#audio_source');
+  const desktopAudio = audioSource.querySelector('option[value="desktop"]');
+  desktopAudio.disabled = windowOnly;
+  desktopAudio.textContent = windowOnly ? 'Desktop audio (paused)' : 'Desktop audio';
+  $('#audioSourceHelp').textContent = windowOnly
+    ? 'Window capture supports CS2-only audio on Windows 11. Desktop audio resumes when window capture is off.'
+    : 'CS2 only captures the game on Windows 11. Desktop audio captures the default playback device.';
+  $('#audioControls').hidden = obs || audioSource.value === 'off' || (windowOnly && audioSource.value === 'desktop');
   if (!audioMeterVisible() || audioTimer === undefined) refreshAudio();
   $('#qualityHint').textContent = light ? 'Caps capture at 540p and 24 FPS and skips highlight effects.' :
     gpuOnly ? 'Uses native resolution and requires direct GPU capture.' :
