@@ -29,8 +29,28 @@
       <p class="muted">Installer and portable ZIP available on GitHub. Previously called Aegis Clipper.</p>
     </div>
     <figure class="product">
-      <img src="library-preview.png" width="1100" height="620" alt="RoundLatch clip library showing sample clips, with links to Matches, Favorites, Activity, and Settings.">
-      <figcaption>RoundLatch clip library with sample clips</figcaption>
+      <div class="preview-window" role="group" aria-label="RoundLatch library preview">
+        <aside class="preview-rail" aria-label="App navigation preview">
+          <strong class="preview-brand"><span aria-hidden="true">◈</span> RoundLatch</strong>
+          <div class="preview-links" aria-hidden="true">
+            <span class="selected">Clip library</span><span>Matches</span><span>Collections</span>
+            <span>Favorites</span><span>Activity</span><span>Settings</span>
+          </div>
+        </aside>
+        <div class="preview-main">
+          <h2>Clip library</h2>
+          <div class="preview-capture">
+            <div><strong>Replay buffer ready</strong><span>CS2 is connected</span></div>
+            <span class="preview-save">Save replay</span>
+          </div>
+          <div class="preview-toolbar"><span>2 sample clips</span><span>Search clips&nbsp; · &nbsp;All clips</span></div>
+          <div class="preview-cards" aria-hidden="true">
+            <article><div class="preview-thumb thumb-one"><span>2K</span><i></i></div><div class="preview-card-body"><strong>Mirage retake</strong><small>Mirage · Round 12</small><span><b>Share</b><b>More</b></span></div></article>
+            <article><div class="preview-thumb thumb-two"><span>3K</span><i></i></div><div class="preview-card-body"><strong>Late round hold</strong><small>Ancient · Round 8</small><span><b>Share</b><b>More</b></span></div></article>
+          </div>
+        </div>
+      </div>
+      <figcaption>Sample library layout. Replay controls appear when capture is ready.</figcaption>
     </figure>
   </section>
   <section class="workflow" aria-labelledby="workflow-title">
@@ -45,8 +65,8 @@
     <h2>Record your first clip</h2>
     <ol class="steps">
       <li><h3>Install on Windows</h3><p>Download the setup file from the latest GitHub release and run it. For the portable build, extract the ZIP and run the app inside it. Releases are unsigned.</p></li>
-      <li><h3>Connect CS2</h3><p>In Settings, open <strong>CS2 connection</strong> and select <strong>Connect CS2</strong>. Finish setup, then restart CS2 if it was open.</p></li>
-      <li><h3>Check a replay</h3><p>Enter a practice match and wait for <strong>Replay buffer ready</strong>. Save a replay and play it back. In Windows 11, select <strong>CS2 only</strong> under Recording to isolate game audio.</p></li>
+      <li><h3>Finish setup</h3><p>RoundLatch connects CS2 during first-time setup. If the app says the integration is installed, just launch CS2; otherwise open <strong>Settings → Connect CS2</strong> and follow the prompt. Restart CS2 if it was already open.</p></li>
+      <li><h3>Make a test clip</h3><p>In a match, wait for <strong>Replay buffer ready</strong>, then save a replay. Play it back to check the picture and sound. On Windows 11, choose <strong>CS2 only</strong> in Recording to capture game audio without desktop sounds.</p></li>
     </ol>
     <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest">Release notes and download files</a>
   </section>

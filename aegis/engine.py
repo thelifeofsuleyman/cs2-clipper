@@ -340,6 +340,7 @@ class Engine:
             "recorder": rec,
             "capturing": rec.get("capturing", False),
             "replay_available": rec.get("replay_available", rec.get("capturing", False)),
+            "replay_seconds": self.cfg.get("recording.clip_seconds", 30) if rec.get("backend") == "builtin" else None,
             "pending_kills": pending,
             "automatic_highlights": self._mode_allows_highlights(mode),
             "round_highlights": round_highlights,

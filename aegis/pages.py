@@ -43,7 +43,8 @@ input:focus,select:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(7
 .search input:focus-visible{outline-offset:-2px}
 @media(forced-colors:active){
   :focus-visible,.card .title[contenteditable]:focus{outline:2px solid Highlight;outline-offset:2px}
-  .rail-item[aria-current=page]{border-color:Highlight}
+  .rail .rail-item[aria-current=page]{forced-color-adjust:none;
+    background:Highlight;color:HighlightText;border-color:Highlight}
 }
 header.topbar{display:flex;align-items:center;gap:16px;padding:13px 24px;
   background:#14171c;
@@ -51,12 +52,21 @@ header.topbar{display:flex;align-items:center;gap:16px;padding:13px 24px;
 .brand{display:flex;align-items:center;gap:11px;font-weight:650;font-size:15px;letter-spacing:.2px}
 .brand svg{filter:drop-shadow(0 1px 5px rgba(214,245,130,.16))}
 main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2vw,30px) clamp(14px,1.8vw,28px)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(168px,22vw,270px)),1fr));
+  gap:clamp(10px,1.35vw,16px);align-items:start}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);overflow:hidden;
   display:flex;flex-direction:column;transition:border-color .16s}
 .card:hover,.card:focus-within{border-color:var(--line2)}
 .card .thumb{position:relative;aspect-ratio:16/9;background:#05070a;cursor:pointer;overflow:hidden}
 .card .thumb img{width:100%;height:100%;object-fit:cover}
+.card .thumb-missing,.card .thumb-text{display:grid;place-items:center;background:var(--panel2);
+  color:var(--muted);font-size:13px}
+.card .thumb-text{background:linear-gradient(145deg,#252a33,#181b21);color:#c3cad5}
+.thumb-placeholder{display:grid;justify-items:center;gap:8px;font-weight:600}
+.thumb-placeholder-icon{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line2);
+  border-radius:50%;background:#12151b;color:var(--txt)}
+.thumb-placeholder-icon .ico{width:17px;height:17px;fill:currentColor;stroke:none;margin-left:2px}
+.card .thumb-missing{cursor:default}
 .card .thumb .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   opacity:.8;transition:.16s;background:linear-gradient(transparent,rgba(0,0,0,.25))}
 .card .thumb:hover .play,.card .thumb:focus-visible .play{opacity:1}
@@ -67,7 +77,7 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
   font-size:11px;letter-spacing:.3px;padding:3px 8px;border-radius:7px}
 .badge.dur{left:auto;right:9px;background:rgba(5,7,10,.78);font-weight:600;color:#d7dce4}
 .card .body{padding:13px 14px;display:flex;flex-direction:column;gap:9px}
-.card .title{font-weight:600;font-size:14px;outline:none;border-radius:6px;line-height:1.35;overflow-wrap:anywhere}
+.card .title{margin:0;font-weight:600;font-size:14px;outline:none;border-radius:6px;line-height:1.35;overflow-wrap:anywhere}
 .card .title[contenteditable]:focus{box-shadow:0 0 0 2px var(--accent2);padding:1px 4px;margin:-1px -4px}
 .meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .meta .sep{width:3px;height:3px;border-radius:50%;background:var(--faint)}
@@ -93,11 +103,9 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
 .logbox{background:#07090d;border:1px solid var(--line);border-radius:var(--r2);padding:16px 18px;
   font-family:'Cascadia Mono',Consolas,monospace;font-size:12.5px;line-height:1.7;color:#b8c0cc;
   height:clamp(150px,52vh,540px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.modal{position:fixed;inset:0;background:rgba(5,7,10,.85);backdrop-filter:blur(6px);display:none;
-  align-items:center;justify-content:center;z-index:50;padding:30px}
-.modal.show{display:flex}
+.logbox[data-empty=true]{height:auto;min-height:72px;display:flex;align-items:center;color:var(--muted)}
 .dialog{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r2);
-  padding:24px;max-width:430px;box-shadow:var(--shadow)}
+  padding:clamp(12px,4vw,24px);max-width:430px;overflow-wrap:anywhere;box-shadow:var(--shadow)}
 .dialog h3{margin:0 0 8px;font-size:17px}
 .dialog p{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.6}
 .dialog-actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -106,9 +114,16 @@ dialog::backdrop{background:#000a}
 .video-dialog{width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;
   margin:auto;padding:18px;color:var(--txt);background:var(--panel);border:1px solid var(--line2);
   border-radius:var(--r2);box-shadow:var(--shadow)}
-.video-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.video-head{position:sticky;top:0;z-index:1;background:var(--panel);
+  display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px}
 .video-head h2{font-size:18px;margin:0;overflow-wrap:anywhere}
+.video-head button{flex:none}
 .video-dialog video{display:block;width:100%;max-height:52vh;background:#000;border-radius:var(--r)}
+@media(max-height:540px){
+  .video-dialog{width:min(920px,calc(100vw - 20px));max-height:calc(100vh - 20px);padding:10px}
+  .video-head{padding-bottom:8px}
+  .video-head h2{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 .player-error{color:var(--warn)}
 .trim-editor{margin-top:12px}
 .trim-editor summary{cursor:pointer;font-weight:650}
@@ -123,7 +138,8 @@ dialog::backdrop{background:#000a}
 .trim-status{color:var(--muted);margin:8px 0 0}
 .trim-status:empty{display:none}
 .share-copy{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
-.share-copy label{display:block;font-weight:600;margin-bottom:6px}
+.share-copy summary{cursor:pointer;font-weight:600}
+.share-copy[open] summary{margin-bottom:8px}
 .share-copy p{margin:8px 0}
 .share-copy p:empty{display:none}
 .share-copy select{width:auto}
@@ -142,14 +158,16 @@ dialog::backdrop{background:#000a}
 .desktop{min-height:100vh;display:grid;grid-template-columns:184px minmax(0,1fr)}
 .rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:14px 10px;overflow-y:auto;
   background:#14171c;border-right:1px solid var(--line)}
-.rail .brand{min-height:38px;padding:4px 7px;white-space:nowrap;background:none;border-color:transparent}
+.rail .brand{position:relative;min-height:38px;padding:4px 7px;white-space:nowrap;background:none;border-color:transparent}
 .rail .brand:hover{background:var(--panel2)}
 .rail .brand svg{flex:none;width:24px;height:24px}
 .rail-toggle-icon{margin-left:auto;color:var(--muted)}
 .rail .brand .rail-toggle-icon{width:15px;height:15px}
 .desktop[data-rail=compact]{grid-template-columns:52px minmax(0,1fr)}
 .desktop[data-rail=compact] .rail{padding-inline:6px}
-.desktop[data-rail=compact] .rail :is(.rail-label,.rail-toggle-icon,#updStatus){display:none}
+.desktop[data-rail=compact] .rail :is(.rail-label,#updStatus){display:none}
+.desktop[data-rail=compact] .rail .brand .rail-toggle-icon{position:absolute;right:0;bottom:0;
+  width:13px;height:13px;background:#14171c;border:1px solid var(--line2);border-radius:4px;transform:rotate(180deg)}
 .desktop[data-rail=compact] .rail :is(.brand,.rail-item){justify-content:center;padding-inline:0}
 .desktop[data-rail=compact] .rail-item[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
 .dashboard-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -183,7 +201,7 @@ dialog::backdrop{background:#000a}
   border:1px solid var(--line);border-radius:var(--r)}
 .match-group{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel)}
 .match-group summary{padding:16px;cursor:pointer;overflow-wrap:anywhere}
-.match-group summary span{color:var(--muted);font-size:13px;margin-left:9px}
+.match-group summary span{color:var(--muted);font-size:13px}
 .match-round{padding:0 16px 16px}
 .match-round h3{margin:0 0 8px;font-size:14px;color:var(--muted)}
 .batch-actions,.batch-job{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
@@ -200,6 +218,7 @@ dialog::backdrop{background:#000a}
 .app-health{margin:0 0 16px;padding:12px 16px;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--r)}
 .app-health summary{cursor:pointer}
+.health-releases{margin-left:8px;color:var(--muted);font-size:12px;font-weight:400}
 .app-health label{display:flex;align-items:center;gap:8px;margin:10px 0}
 .app-health dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
 .app-health dd{margin:0;font-size:20px}
@@ -214,6 +233,7 @@ dialog::backdrop{background:#000a}
 .library-bar{justify-content:space-between;min-height:43px}
 .library-count{color:var(--muted);font-size:13px}
 .library-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.library-bar .library-tools{min-width:0;max-width:100%}
 .search{display:flex;align-items:center;gap:8px;background:#12151b;border:1px solid var(--line);
   border-radius:var(--r);padding-left:11px;color:var(--muted)}
 .search:focus-within{border-color:var(--accent2)}
@@ -221,6 +241,8 @@ dialog::backdrop{background:#000a}
 .library-tools select{width:auto;max-width:100%;min-width:0;padding:8px 10px}
 #collectionFilter{max-width:min(100%,28ch);text-overflow:ellipsis}
 #collectionChoices{min-width:0;overflow-wrap:anywhere}
+#newCollection{width:100%;margin-block:6px 12px}
+#collectionStatus:empty{display:none}
 .card button.thumb{display:block;border:0;border-radius:0;padding:0;width:100%;color:var(--txt)}
 .thumb:focus-visible{outline-offset:-3px;z-index:1}
 .card .thumb img{display:block}
@@ -240,7 +262,6 @@ button[aria-busy=true]{cursor:progress}
 }
 @media(max-width:820px){
   header.topbar{flex-wrap:wrap;gap:8px;padding:9px 13px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:10px}
   .workspace{padding:14px 12px}
   .capture-panel{flex-wrap:wrap;gap:9px}
   .capture-symbol{width:30px;height:30px;border-radius:8px}
@@ -253,12 +274,27 @@ button[aria-busy=true]{cursor:progress}
   .library-tools .search{flex:1 1 140px;min-width:0}
   .search input{width:100%;min-width:0}
 }
-@media(max-width:520px){
+@media(max-width:720px){
   .desktop[data-rail=expanded]{display:block}
   .desktop[data-rail=expanded] .rail{position:static;height:auto;gap:8px;border-bottom:1px solid var(--line)}
   .desktop[data-rail=expanded] .rail nav{display:flex;flex-wrap:wrap}
   .desktop[data-rail=expanded] .rail-foot{display:flex;align-items:center;flex-wrap:wrap}
-  .modal{padding:10px}
+  .desktop[data-rail=compact]{display:block}
+  .desktop[data-rail=compact] .rail{position:static;height:auto;flex-direction:row;align-items:center;gap:8px;
+    padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
+  .desktop[data-rail=compact] .rail .brand{position:relative;flex:0 0 40px;width:40px;min-width:40px}
+  .desktop[data-rail=compact] .rail nav{display:flex;flex:0 0 auto;gap:4px}
+  .desktop[data-rail=compact] .rail .rail-item{flex:0 0 36px;width:36px;height:36px;min-height:36px}
+  .desktop[data-rail=compact] .rail-foot{display:flex;flex:0 0 auto;align-items:center;gap:4px;margin:0 0 0 auto}
+  .desktop[data-rail=compact] .rail-foot button{flex:0 0 34px;width:34px;min-height:34px}
+}
+@media(max-width:380px){
+  .desktop[data-rail=compact] .rail{gap:5px;padding-inline:6px}
+  .desktop[data-rail=compact] .rail .brand{flex-basis:36px;width:36px;min-width:36px}
+  .desktop[data-rail=compact] .rail nav{gap:2px}
+  .desktop[data-rail=compact] .rail .rail-item{flex-basis:32px;width:32px;height:32px;min-height:32px}
+  .desktop[data-rail=compact] .rail-foot{gap:2px}
+  .desktop[data-rail=compact] .rail-foot button{flex-basis:30px;width:30px;min-height:30px}
 }
 
 """
@@ -275,6 +311,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 #batchJobs [data-zip-wait]{display:none}
 #batchJobs[data-zip-available="false"] [data-batch-zip]{display:none}
 #batchJobs[data-zip-available="false"] [data-zip-wait]{display:inline}
+#clipGrid:not([data-export-selection]) .batch-picker{display:none}
 </style></head><body>
 <a class=skip-content href="#pageTitle">Skip to content</a>
 <div class=desktop id=desktop data-rail=expanded>
@@ -302,7 +339,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 </aside>
 <main class=workspace>
   <header class="page-heading dashboard-heading"><h1 id=pageTitle tabindex="-1">Clip library</h1>
-    <button class=primary id=saveReplay disabled>Save replay</button>
+    <button class=primary id=saveReplay hidden disabled>Save replay</button>
   </header>
   <section class=update-banner id=updateBanner aria-label="App update" hidden>
     <div class=update-copy><strong id=upVer>RoundLatch update</strong><span id=upNotes></span></div>
@@ -327,7 +364,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </section>
 
   <div class=storage-warning id=cpuCaptureWarning hidden>
-    <span>Recording is using the CPU. If CS2 slows down, try Low impact capture.</span>
+    <span>Recording is using the CPU. If CS2 slows down, choose the Low impact preset in Advanced capture settings.</span>
     <a class=settings-link href="/setup#recording">Recording settings</a>
   </div>
   <div class=storage-warning id=audioWarning hidden><span id=audioWarningText role=status></span>
@@ -336,7 +373,6 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <h2 id=verifyHeading>Test a replay</h2>
     <p id=verifyStep aria-live=polite></p>
     <div class=dialog-actions>
-      <a class=settings-link href="/setup#connection" id=verifyConnect>Connect CS2</a>
       <a class=settings-link href="/setup#recording" id=verifySettings>Recording settings</a>
       <button id=verifyPlay hidden>Play test replay</button>
       <button class=primary id=verifyConfirm hidden>Looks and sounds right</button>
@@ -346,20 +382,25 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </section>
   </div>
   <div class=storage-warning id=storageWarning hidden><span id=storageMessage role=status></span>
-    <button id=reviewStorage>Review largest clips</button></div>
+    <button id=reviewStorage hidden>Review largest clips</button>
+    <a class=settings-link id=checkClipFolder href="/setup#storage" hidden>Storage settings</a></div>
   <div class=storage-warning id=undoDeleteBar hidden><span id=undoDeleteMessage role=status></span>
     <button id=undoDelete>Undo</button></div>
 
   <section data-panel=clips>
     <div class="bar library-bar">
-      <span class=library-count id=clipCount role=status hidden></span>
+      <div class=library-tools>
+        <span class=library-count id=clipCount role=status hidden></span>
+        <button class=ghost id=clearClipFilters type=button hidden>Clear filters</button>
+        <button class=ghost id=openDeleted>Recently deleted</button>
+      </div>
       <div class=library-tools>
         <label class=search id=clipSearchBox hidden>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
         <select id=clipFilter aria-label="Filter clips" hidden><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
+        <button class=ghost id=toggleClipSelection type=button aria-pressed=false hidden>Select clips</button>
         <button id=selectCollection hidden>Select for export</button>
         <select id=clipSort aria-label="Sort clips" hidden><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
-        <button id=openDeleted>Recently deleted</button>
       </div>
     </div>
     <div class=batch-actions id=batchSelection hidden>
@@ -373,6 +414,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <span role=status id=batchLoadMessage></span>
       <button id=retryBatchLoad type=button>Retry exports</button>
     </div>
+    <p id=batchStatus role=status aria-live=polite hidden></p>
     <section id=batchJobs hidden aria-label="After-match exports"></section>
     <div class=bar id=clipRefreshNotice hidden>
       <span class=library-count id=clipRefreshMessage role=status></span>
@@ -386,10 +428,24 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </section>
 
   <section data-panel=logs hidden>
-    <details class=app-health id=appHealth>
-      <summary>App health counts</summary>
+    <div class=bar>
+      <h2>Recorder log</h2>
       <div class=library-tools>
-        <p>Latest release downloads <strong id=downloadCount>—</strong></p>
+        <button class=ghost id=retryLogs hidden>Retry log</button>
+        <button class=ghost id=latestLog disabled>Jump to latest</button>
+      </div>
+    </div>
+    <p id=logStatus class=library-count role=status hidden></p>
+    <div class=logbox id=logBox role=region aria-label="Recorder log" tabindex=0>Loading…</div>
+    <p class=library-count id=footStatus></p>
+    <div class=bar>
+      <button class=ghost id=copyDiagnostics>Copy recorder diagnostics</button>
+      <a class=settings-link href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml" target=_blank rel=noopener>Report a recording issue</a>
+    </div>
+    <textarea class=diagnostic-copy id=diagnosticCopy aria-label="Recorder diagnostics" readonly hidden></textarea>
+    <details class=app-health id=appHealth>
+      <summary>How RoundLatch is doing <span class=health-releases>Latest release · <strong id=downloadCount>Not checked</strong></span></summary>
+      <div class=library-tools>
         <button id=refreshDownloads>Refresh GitHub downloads</button>
       </div>
       <p id=healthMessage role=status></p>
@@ -398,30 +454,19 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <div id=healthReport hidden>
         <dl id=healthCounts></dl>
         <button id=copyHealth>Copy app health report</button>
+        <textarea class=diagnostic-copy id=healthCopy aria-label="App health report" readonly hidden></textarea>
       </div>
     </details>
-    <div class=bar>
-      <button class=ghost id=copyDiagnostics>Copy recorder diagnostics</button>
-      <a class=settings-link href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml" target=_blank rel=noopener>Report a recording issue</a>
-    </div>
-    <textarea class=diagnostic-copy id=diagnosticCopy aria-label="Recorder diagnostics" readonly hidden></textarea>
-    <p class=library-count id=footStatus></p>
-    <div class=bar>
-      <h2>Recorder log</h2>
-      <button class=ghost id=latestLog disabled>Jump to latest</button>
-    </div>
-    <p id=logStatus class=library-count role=status hidden></p>
-    <div class=logbox id=logBox role=region aria-label="Recorder log" tabindex=0>Loading…</div>
   </section>
 </main>
 </div>
 
-<dialog class=video-dialog id=modal aria-label="Video player">
+<dialog class=video-dialog id=modal aria-labelledby=playerTitle>
   <div class=video-head>
     <h2 id=playerTitle>Clip</h2>
     <button class=btn-icon id=modalClose aria-label="Close video"><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-  <video id=player controls playsinline></video>
+  <video id=player controls playsinline aria-label="Clip playback"></video>
   <p class=player-error id=playerAudioNotice hidden>This clip has no audio track.
     <a class=settings-link href="/setup#recording">Recording settings</a>
   </p>
@@ -467,34 +512,35 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <button id=closeDeleted>Close</button>
 </dialog>
 <dialog class=dialog id=collectionDialog aria-labelledby=collectionTitle>
-  <h3 id=collectionTitle>Clip collections</h3>
+  <h3 id=collectionTitle>Organize clip</h3>
+  <p>Choose where this clip belongs, or add a new collection.</p>
   <p id=collectionClipTitle></p>
   <fieldset id=collectionChoices><legend>Collections</legend></fieldset>
   <label for=newCollection>New collection name</label>
   <input id=newCollection maxlength=60 placeholder="Premier wins">
   <p id=collectionStatus role=status></p>
-  <div class=dialog-actions><button id=closeCollection>Cancel</button><button class=primary id=saveCollection>Save collections</button></div>
+  <div class=dialog-actions><button id=closeCollection>Cancel</button><button class=primary id=saveCollection>Save changes</button></div>
 </dialog>
 <dialog class=dialog id=shareDialog aria-labelledby=shareTitle>
   <h3 id=shareTitle>Share clip</h3>
   <p id=shareName></p>
   <div class=dialog-actions>
-    <a class=settings-link id=downloadClip download>Download video</a>
+    <a class=settings-link id=downloadClip download>Download original</a>
     <button id=sendClip hidden>Send to destinations</button>
     <button class=ghost id=closeShare>Close</button>
   </div>
-  <div class=share-copy>
-    <label for=shareLimit>Smaller copy</label>
+  <details class=share-copy id=shareCopyOptions>
+    <summary id=shareCopySummary>Make a smaller copy</summary>
     <div class=dialog-actions>
-      <select id=shareLimit><option value=10>10 MB limit</option><option value=25>25 MB limit</option></select>
+      <select id=shareLimit aria-label="File size limit"><option value=10>10 MB limit</option><option value=25>25 MB limit</option></select>
       <button id=prepareCopy>Prepare copy</button>
       <button id=queueCopy>Queue after match</button>
       <a class=settings-link id=downloadCopy download hidden>Download smaller copy</a>
       <button id=viewQueuedExports hidden>View queued exports</button>
     </div>
-    <p>Copies that need encoding wait for a break in CS2. Your original stays in the library.</p>
+    <p>Encoding waits for a break in CS2. You keep the original.</p>
     <p id=shareStatus role=status></p>
-  </div>
+  </details>
 </dialog>
 %EXIT_DIALOG%
 <div class=toast id=toast role=status></div>
@@ -512,6 +558,7 @@ const ICONS={
 };
 const ic=n=>`<svg class=ico viewBox="0 0 24 24">${ICONS[n]||''}</svg>`;
 const PLAY=`<div class=play><div class=pbtn>${ic('play')}</div></div>`;
+const fallbackPreview=()=>'<span class=thumb-placeholder><span class=thumb-placeholder-icon>'+ic('play')+'</span><span>Play clip</span></span>';
 let library = [], activePage = 'clips', clipRequest = 0;
 let libraryRevision = '';
 let clipsById = new Map();
@@ -525,7 +572,7 @@ let batchRevision = '';
 let pendingBatchRequests = 0;
 let batchRequest = 0;
 let playerTrigger, playerTriggerClip, playerClipId, playerClip, playerGeneration = 0, previewEnd;
-let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
+let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false, shareTargetNames = [];
 let collectionClip, initialCollections, collectionGeneration = 0;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -540,12 +587,22 @@ function fileSize(bytes) {
   return Math.ceil(bytes / 1000) + ' KB';
 }
 
-const narrowRail = matchMedia('(max-width: 820px)');
+function mapLabel(mapId) {
+  const prefix = /^(de|cs|ar|dz)_/i;
+  if (!mapId || !prefix.test(mapId)) return mapId || 'Unknown map';
+  const name = mapId.replace(prefix, '').replaceAll('_', ' ');
+  return name === 'dust2' ? 'Dust II' : name.replace(/\\b[a-z]/g, letter => letter.toUpperCase());
+}
+
+// Between tablet and desktop widths, save space with the compact rail. On
+// phone-sized windows the rail becomes a labeled horizontal menu instead.
+const narrowRail = matchMedia('(min-width: 721px) and (max-width: 820px)');
 const railToggle = $('#railToggle');
 let railPreference;
+let railAutoCompact = narrowRail.matches;
 try { railPreference = localStorage.getItem('roundlatchRail'); } catch {}
 function updateRail() {
-  const compact = railPreference ? railPreference === 'compact' : narrowRail.matches;
+  const compact = railAutoCompact || (railPreference ? railPreference === 'compact' : narrowRail.matches);
   $('#desktop').dataset.rail = compact ? 'compact' : 'expanded';
   railToggle.setAttribute('aria-expanded', String(!compact));
   railToggle.title = compact ? 'Expand navigation' : 'Collapse navigation';
@@ -553,10 +610,14 @@ function updateRail() {
 }
 railToggle.onclick = () => {
   railPreference = $('#desktop').dataset.rail === 'compact' ? 'expanded' : 'compact';
+  if (railPreference === 'expanded') railAutoCompact = false;
   try { localStorage.setItem('roundlatchRail', railPreference); } catch {}
   updateRail();
 };
-narrowRail.addEventListener('change', updateRail);
+narrowRail.addEventListener('change', () => {
+  railAutoCompact = narrowRail.matches;
+  updateRail();
+});
 updateRail();
 
 $('.skip-content').onclick = event => {
@@ -564,21 +625,32 @@ $('.skip-content').onclick = event => {
   $('#pageTitle').focus();
 };
 let captureNeedsAttention = true;
+let replayAvailable = false;
 function updateCaptureVisibility() {
   const libraryPage = activePage === 'clips';
+  const replay = $('#saveReplay');
+  const saving = replay.getAttribute('aria-busy') === 'true';
   $('#captureArea').hidden = !libraryPage;
   $('#capturePanel').hidden = !captureNeedsAttention;
-  $('#saveReplay').hidden = !libraryPage;
+  replay.hidden = !libraryPage || (!replayAvailable && !saving);
+  replay.disabled = !replayAvailable || saving;
 }
 const dashboardTabs = {clips:'Clip library', matches:'Matches', collections:'Collections',
   favorites:'Favorites', logs:'Activity'};
 const settingsLinks = $$('a[href="/setup"], a[href^="/setup#"]');
 const libraryViews = new Map();
 const libraryFilters = ['#clipSearch', '#clipFilter', '#clipSort'];
+const returnViewKey = 'roundlatchDashboardReturn';
+let pendingReturnView = null;
 function openTab(tab) {
   const previous = activePage;
-  if (previous !== tab && previous !== 'logs') {
-    libraryViews.set(previous, libraryFilters.map(id => $(id).value));
+  if (previous !== tab) {
+    libraryViews.set(previous, {
+      filters: libraryFilters.map(id => $(id).value),
+      scroll: window.scrollY,
+      limit: visibleCards,
+      matches: previous === 'matches' ? matchExpansion() : undefined
+    });
   }
   activePage = tab;
   const hash = tab === 'clips' ? '' : '#' + tab;
@@ -598,21 +670,37 @@ function openTab(tab) {
   $('section[data-panel=clips]').hidden = tab === 'logs';
   $('section[data-panel=logs]').hidden = tab !== 'logs';
   $('#batchJobs').hidden = !exportsPage() || !$('#batchJobs').childElementCount;
+  $('#batchStatus').hidden = !exportsPage() || !$('#batchStatus').textContent;
   $('#batchLoadError').hidden = !exportsPage() || !$('#batchLoadMessage').textContent;
   renderBatchSelection();
   if (exportsPage()) loadBatchJobs();
   if (tab === 'logs') {
+    if (previous !== tab) window.scrollTo(0, libraryViews.get(tab)?.scroll ?? 0);
     loadLogs();
+    loadAppHealth();
     return;
   }
   if (previous !== tab) {
-    const values = libraryViews.get(tab) || ['', 'all', 'newest'];
+    const view = libraryViews.get(tab);
+    const values = view?.filters || ['', 'all', 'newest'];
     libraryFilters.forEach((id, index) => { $(id).value = values[index]; });
-    renderClips();
+    renderClips(view);
+    window.scrollTo(0, view?.scroll ?? 0);
   }
   loadClips();
 }
 for (const b of $$('.rail button[data-tab]')) b.onclick = () => openTab(b.dataset.tab);
+for (const link of settingsLinks) link.addEventListener('click', () => {
+  try {
+    sessionStorage.setItem(returnViewKey, JSON.stringify({
+      tab:activePage, filters:libraryFilters.map(id => $(id).value),
+      scroll:window.scrollY, limit:visibleCards,
+      matches:activePage === 'matches' ? [...matchExpansion()] : undefined,
+      logScroll:activePage === 'logs' ? logBox.scrollTop : undefined,
+      logFollow:activePage === 'logs' ? atLatestLog() : undefined
+    }));
+  } catch {}
+});
 
 let statusRequestPending = false;
 async function loadStatus() {
@@ -626,6 +714,7 @@ async function loadStatus() {
   }
   if (s.error || !s.recorder) {
     captureNeedsAttention = true;
+    replayAvailable = false;
     updateCaptureVisibility();
     const detail = s.error || 'Could not read capture status.';
     $('#captureTitle').textContent = 'RoundLatch disconnected';
@@ -633,31 +722,49 @@ async function loadStatus() {
     $('#capturePanel').dataset.ready = false;
     $('#connectionLink').hidden = true;
     $('#retryCaptureStatus').hidden = false;
-    $('#saveReplay').disabled = true;
+    for (const id of ['#cpuCaptureWarning', '#audioWarning', '#verifyReplay', '#storageWarning']) {
+      $(id).hidden = true;
+    }
+    $('#footStatus').textContent = '';
     return;
   }
   $('#retryCaptureStatus').hidden = true;
-  shareTargets = (s.enabled_targets || []).some(name => name !== 'gallery');
-  $('#sendClip').hidden = Boolean(shareWindow) || !shareTargets;
+  shareTargetNames = (s.enabled_targets || []).filter(name => name !== 'gallery');
+  shareTargets = shareTargetNames.length > 0;
+  renderShareTargets();
   const rec = s.recorder;
+  const replayButton = $('#saveReplay');
+  if (replayButton.getAttribute('aria-busy') !== 'true') {
+    const seconds = s.replay_seconds;
+    const hasDuration = Number.isFinite(seconds) && seconds > 0;
+    const label = hasDuration ? 'Save replay · ' + seconds + 's' : 'Save replay';
+    if (replayButton.textContent !== label) replayButton.textContent = label;
+    replayButton.title = hasDuration ? 'Save up to ' + seconds + ' seconds of recent gameplay' : 'Save buffered gameplay';
+  }
   $('#cpuCaptureWarning').hidden = !rec.cpu_encoding;
   const audioWarning = rec.audio_warning || '';
   if ($('#audioWarningText').textContent !== audioWarning) $('#audioWarningText').textContent = audioWarning;
   $('#audioWarning').hidden = !audioWarning;
   renderReplayCheck(s);
-  const replay = $('#saveReplay');
+  const idleStatus = rec.backend !== 'obs'
+    ? (s.gsi_connected
+      ? ['Capture idle', 'Review Recording settings to start the replay buffer.']
+      : ['Waiting for CS2', 'Launch CS2 to start saving highlights.'])
+    : rec.obs_connected === false
+      ? ['Waiting for OBS', 'Open OBS and check its WebSocket server, port, and password.']
+      : ['OBS Replay Buffer is off', 'Start the Replay Buffer in OBS to save replays.'];
   const states = {
     paused_window: ['Capture paused', 'Switch to the CS2 window to resume recording.'],
     waiting_game: ['Waiting for CS2', 'Launch CS2 to start capturing.'],
     starting: ['Starting capture', 'RoundLatch is preparing the replay buffer.'],
     error: ['Capture unavailable', rec.detail || 'Open Activity to see recording errors.'],
-    idle: rec.backend !== 'obs' ? ['Capture idle', 'Open CS2 or check capture settings.'] :
-      rec.obs_connected === false ? ['Waiting for OBS', 'Open OBS and check its WebSocket server, port, and password.'] :
-      ['OBS Replay Buffer is off', 'Start the Replay Buffer in OBS to save replays.']
+    idle: idleStatus
   };
-  captureNeedsAttention = !s.capturing || !s.gsi_connected;
+  replayAvailable = Boolean(s.replay_available);
+  const retained = replayAvailable && !s.capturing;
+  const routinePause = rec.state === 'paused_window' && !retained;
+  captureNeedsAttention = !s.gsi_connected || (!s.capturing && !routinePause);
   updateCaptureVisibility();
-  const retained = s.replay_available && !s.capturing;
   const status = retained
     ? ['Last replay available', 'Save your last replay before the buffer expires in ' + rec.replay_expires_in + 's.' +
         (rec.state === 'paused_window' ? ' Focus CS2 to resume capture.' : '')]
@@ -673,7 +780,7 @@ async function loadStatus() {
     ? s.pending_kills + (s.pending_kills === 1 ? ' kill in the current highlight.' : ' kills in the current highlight.')
     : status[1];
   const audioName = rec.audio_source === 'cs2' ? 'CS2-only audio' : 'desktop audio';
-  const audio = rec.audio === 'unavailable' ? ' ' + (rec.audio_detail ||
+  const audio = rec.audio === 'unavailable' && !audioWarning ? ' ' + (rec.audio_detail ||
     (rec.audio_source === 'cs2' ? 'CS2-only audio is unavailable.' : 'Desktop audio is unavailable.')) : '';
   if ($('#captureDetail').textContent !== detail + audio) $('#captureDetail').textContent = detail + audio;
   const highlight = s.highlight_notice?.message || '';
@@ -689,20 +796,23 @@ async function loadStatus() {
   }
   const {clips, buffer} = s.storage || {};
   const warnings = [];
-  if (clips?.low && buffer?.low && clips.free_bytes === buffer.free_bytes) {
-    warnings.push(fileSize(clips.free_bytes) + ' free on the clip and replay buffer drive.');
+  const clipSpace = clips?.low ? fileSize(clips.free_bytes) : '';
+  const bufferSpace = buffer?.low ? fileSize(buffer.free_bytes) : '';
+  if (clipSpace && clipSpace === bufferSpace) {
+    warnings.push('Low space for clips and replay buffering (' + clipSpace + ' free).');
   } else {
-    if (clips?.low) warnings.push(fileSize(clips.free_bytes) + ' free on the clip drive.');
-    if (buffer?.low) warnings.push(fileSize(buffer.free_bytes) + ' free on the replay buffer drive.');
+    if (clipSpace) warnings.push(clipSpace + ' free on the clip drive.');
+    if (bufferSpace) warnings.push(bufferSpace + ' free on the replay buffer drive.');
   }
   if (clips?.available === false) warnings.push('The clip folder is unavailable.');
   if (buffer?.available === false) warnings.push('The replay buffer location is unavailable.');
   const warning = warnings.join(' ');
   if ($('#storageMessage').textContent !== warning) $('#storageMessage').textContent = warning;
+  $('#reviewStorage').hidden = !clips?.low;
+  $('#checkClipFolder').hidden = clips?.available !== false;
   $('#storageWarning').hidden = !warning;
   $('#capturePanel').dataset.ready = Boolean(s.replay_available);
   $('#connectionLink').hidden = Boolean(s.gsi_connected);
-  replay.disabled = !s.replay_available || replay.getAttribute('aria-busy') === 'true';
   $('#footStatus').textContent = rec.encoder && rec.encoder !== '?' ? rec.encoder +
     (rec.method ? ' · ' + rec.method : '') + (rec.fps ? ' · capture target ' + rec.fps + ' fps' : '') +
     (rec.audio && rec.audio !== 'off' ? ' · ' + audioName + ' ' + rec.audio : '') : '';
@@ -710,21 +820,21 @@ async function loadStatus() {
 
 let shortcutClip, playedShortcut;
 function renderReplayCheck(state) {
-  $('#verifyReplay').hidden = !state.verify_first_replay;
-  if (!state.verify_first_replay) return;
+  const clipId = state.replay_receipt?.ok ? state.replay_receipt.clip_id : undefined;
+  const visible = state.verify_first_replay && (state.gsi_connected || clipId);
+  $('#verifyReplay').hidden = !visible;
+  if (!visible) return;
   const shortcut = state.replay_shortcut;
   const audioOff = state.recorder?.audio_source === 'off';
   const shortcutReady = shortcut && state.replay_hotkey !== 'unavailable';
-  shortcutClip = state.replay_receipt?.ok ? state.replay_receipt.clip_id : undefined;
+  shortcutClip = clipId;
   let step;
   if (shortcutClip) step = 'Play your test replay and check the picture and sound.';
-  else if (!state.gsi_connected) step = 'Connect CS2, then start a practice match.';
   else if (audioOff) step = 'Turn on recording audio to test sound.';
   else if (!shortcutReady) step = 'Choose an available Save replay shortcut in Recording settings.';
   else if (!state.replay_available) step = 'Once capture starts, save a few seconds of gameplay.';
   else step = 'Press ' + shortcut + ' while game audio is playing.';
   if ($('#verifyStep').textContent !== step) $('#verifyStep').textContent = step;
-  $('#verifyConnect').hidden = Boolean(state.gsi_connected) || Boolean(shortcutClip);
   $('#verifySettings').hidden = !state.gsi_connected || Boolean(shortcutClip) || Boolean(shortcutReady && !audioOff);
   $('#verifyPlay').hidden = !shortcutClip;
   $('#verifyConfirm').hidden = !shortcutClip || playedShortcut !== shortcutClip;
@@ -749,7 +859,10 @@ $('#saveReplay').onclick = () => busy($('#saveReplay'), 'Saving replay…', asyn
     toast(r.warning || 'Replay saved to your library.');
     if (activePage === 'clips' && playerGeneration === generation) playVideo(r.clip_id, r.clip);
   }
-}).finally(loadStatus);
+}).finally(() => {
+  updateCaptureVisibility();
+  return loadStatus();
+});
 
 $('#reviewStorage').onclick = () => {
   openTab('clips');
@@ -802,7 +915,12 @@ async function loadClips(force = false) {
     const clip = clipsById.get(id);
     if (!clip || clip.missing) selectedForExport.delete(id);
   }
-  renderClips();
+  const returnView = pendingReturnView;
+  pendingReturnView = null;
+  renderClips(returnView || undefined);
+  if (returnView && returnView.tab === activePage) {
+    requestAnimationFrame(() => window.scrollTo(0, returnView.scroll));
+  }
 }
 
 function showClipRefreshError(error) {
@@ -819,11 +937,12 @@ function normalizeClipSearch(text) {
     .replace(/[_-]+/g, ' ').trim();
 }
 const clipSearchText = new WeakMap();
+const roundSearchPattern = /\\bround\\s+(\\d+)\\b/;
 function matchesClipSearch(clip, terms) {
   let text = clipSearchText.get(clip);
   if (text === undefined) {
     const round = clip.round ? 'round ' + clip.round : '';
-    text = normalizeClipSearch([clip.title, clip.map, clip.match_mode, round, clip.kills + 'K',
+    text = normalizeClipSearch([clip.title, clip.map, mapLabel(clip.map), clip.match_mode, round, clip.kills + 'K',
       ...(Array.isArray(clip.tags) ? clip.tags : []), ...(clip.collections || [])].join(' '));
     clipSearchText.set(clip, text);
   }
@@ -831,11 +950,22 @@ function matchesClipSearch(clip, terms) {
 }
 
 let clipSearchTimer;
-function renderClips() {
+function clearClipFilters() {
+  $('#clipSearch').value = '';
+  $('#clipFilter').value = 'all';
+  renderClips();
+  $('#clipSearch').focus();
+}
+$('#clearClipFilters').onclick = clearClipFilters;
+
+function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   clearTimeout(clipSearchTimer);
   if (!libraryRevision) return;
   const query = normalizeClipSearch($('#clipSearch').value);
-  const terms = query ? query.split(/\\s+/) : [];
+  const roundQuery = query.match(roundSearchPattern);
+  const generalQuery = roundQuery ? query.replace(roundQuery[0], '').trim() : query;
+  const terms = generalQuery ? generalQuery.split(/\\s+/) : [];
+  const round = roundQuery ? Number(roundQuery[1]) : null;
   const filter = $('#clipFilter').value;
   const favorites = activePage === 'favorites';
   const matches = activePage === 'matches';
@@ -849,7 +979,10 @@ function renderClips() {
     const names = allCollections();
     if (chooser.options.length !== names.length || names.some((name, index) => chooser.options[index].value !== name)) {
       chooser.replaceChildren(...names.map(name => new Option(name, name)));
-      if (names.includes(current)) chooser.value = current;
+      // A blank chooser makes an otherwise populated Collections tab look empty
+      // on first use. Restore the last choice when possible, then start with the
+      // first available collection for new users.
+      chooser.value = names.includes(current) ? current : (names[0] || '');
     }
   }
   const scope = favorites ? library.filter(c => c.favorite) : matches ? library.filter(c => c.match_id) :
@@ -870,31 +1003,36 @@ function renderClips() {
       (filter === 'no-audio' && c.has_audio === false) ||
       (filter === 'missing' && c.missing) ||
       (filter === 'manual' && (tags.includes('manual-replay') || c.title === 'Manual replay'));
-    return included &&
-      (!terms.length || matchesClipSearch(c, terms));
+    if (!included) return false;
+    if (round !== null) {
+      const clipRound = c.round || Number(normalizeClipSearch(c.title || '').match(roundSearchPattern)?.[1]);
+      if (clipRound !== round) return false;
+    }
+    return !terms.length || matchesClipSearch(c, terms);
   });
   if (collections) {
     const select = $('#selectCollection');
     select.disabled = !clips.some(clip => !clip.missing);
-    select.textContent = query ? 'Select search results' : 'Select collection';
+    select.textContent = query ? 'Select results for export' : 'Select collection for export';
     select.onclick = () => selectCollectionClips(clips);
   }
   exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
+  $('#toggleClipSelection').hidden = !exportsPage() || !clips.some(clip => !clip.missing);
   renderBatchSelection();
   const sort = $('#clipSort').value;
   const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
   const viewChanged = view !== lastView;
-  if (viewChanged) visibleCards = cardPageSize;
+  if (viewChanged) visibleCards = limit;
   lastView = view;
   if (!matches && sort === 'kills') clips.sort((a, b) => b.kills - a.kills);
   if (!matches && sort === 'oldest') clips.reverse();
   if (!matches && sort === 'largest') {
     clips.sort((a, b) => (b.size_bytes ?? -1) - (a.size_bytes ?? -1));
   }
-  const combinedSize = clips.reduce((total, clip) => total + (clip.size_bytes || 0), 0);
   const count = $('#clipCount');
-  const countText = clips.length + (clips.length === 1 ? ' clip' : ' clips') +
-    (combinedSize ? ' · ' + fileSize(combinedSize) : '');
+  const narrowed = clips.length < scope.length;
+  $('#clearClipFilters').hidden = !narrowed || !clips.length;
+  const countText = clips.length + (narrowed ? ' of ' + scope.length + ' clips' : clips.length === 1 ? ' clip' : ' clips');
   if (count.textContent !== countText) count.textContent = countText;
   const g = $('#clipGrid');
   const more = $('#moreClips');
@@ -904,13 +1042,15 @@ function renderClips() {
   }
   updateMore();
   if (!clips.length) {
-    const title = scope.length ? 'No matching clips' : collections ? 'No collections yet' : matches ? 'No match clips yet' :
+    const title = scope.length ? 'No matching clips' : collections ?
+      (chooser.options.length ? 'No clips in this collection yet' : 'No collections yet') : matches ? 'No matches yet' :
       favorites ? 'No favorites yet' : 'Your clips will appear here';
     const detail = scope.length ? 'Clear the search and filters to see your clips.' :
       !library.length && (collections || favorites) ? 'Save a clip first, then organize it from your clip library.' : collections ?
-      'Open a clip’s More menu and choose Collections.' : matches ?
+      (chooser.options.length ? 'Add clips to this collection from your clip library.' :
+        'Open a clip’s More menu and choose Edit collections to create your first collection.') : matches ?
       'Clips captured during a connected CS2 match appear here by round.' :
-      favorites ? 'Open a clip’s More menu and choose Favorite.' :
+      favorites ? 'Open a clip’s More menu and choose Add to Favorites.' :
       'Play a match to start filling your library.';
     const action = scope.length ? '<button type=button data-clear-filters>Clear filters</button>' :
       activePage !== 'clips' ? '<button type=button data-open-library>Open clip library</button>' :
@@ -918,12 +1058,7 @@ function renderClips() {
     g.innerHTML = '<div class=empty><span class=empty-symbol>' + ic(favorites ? 'star' : 'film') + '</span><strong>' + title +
       '</strong><div class=sub>' + detail + '</div>' + action + '</div>';
     const clear = g.querySelector('[data-clear-filters]');
-    if (clear) clear.onclick = () => {
-      $('#clipSearch').value = '';
-      $('#clipFilter').value = 'all';
-      renderClips();
-      $('#clipSearch').focus();
-    };
+    if (clear) clear.onclick = clearClipFilters;
     const open = g.querySelector('[data-open-library]');
     if (open) open.onclick = () => {
       openTab('clips');
@@ -932,7 +1067,7 @@ function renderClips() {
     return;
   }
   if (matches) {
-    renderMatches(g, clips, more, viewChanged);
+    renderMatches(g, clips, more, expandedMatches ?? (viewChanged ? new Map() : matchExpansion()));
     return;
   }
   g.innerHTML = clips.slice(0, visibleCards).map(clipCard).join('');
@@ -943,7 +1078,7 @@ function renderClips() {
     for (let i = start; i < g.children.length; i++) bindCard(g.children[i]);
     visibleCards += cardPageSize;
     updateMore();
-    g.children[start]?.querySelector('[data-play]:enabled')?.focus({preventScroll:true});
+    g.children[start]?.querySelector('[data-play], .actions a')?.focus();
   };
   for (const card of $$('#clipGrid .card')) bindCard(card);
 }
@@ -960,9 +1095,11 @@ function bindRoundMerge(button, clipIds) {
   });
 }
 
-function renderMatches(grid, clips, more, viewChanged) {
-  const previous = new Map(viewChanged ? [] :
-    $$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
+function matchExpansion() {
+  return new Map($$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
+}
+
+function renderMatches(grid, clips, more, previous) {
   const groups = new Map();
   if (!roundMergeSources) {
     roundMergeSources = new Map();
@@ -978,16 +1115,23 @@ function renderMatches(grid, clips, more, viewChanged) {
     if (!groups.has(clip.match_id)) groups.set(clip.match_id, []);
     groups.get(clip.match_id).push(clip);
   }
-  const ordered = [...groups.entries()].sort((a,b) => b[1][0].match_started - a[1][0].match_started);
+  const matchTime = clip => clip.match_started || clip.created || 0;
+  const ordered = [...groups.entries()].sort((a,b) => matchTime(b[1][0]) - matchTime(a[1][0]));
   const groupMarkup = ([id, clips], index) => {
       const first = clips[0];
-      const date = new Date((first.match_started || first.created) * 1000).toLocaleString(undefined,
-        {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
-      const mode = first.match_mode ? first.match_mode.replaceAll('_', ' ') + ' · ' : '';
-      const label = mode + date + ' · ' + clips.length + (clips.length === 1 ? ' clip' : ' clips');
+      const time = matchTime(first);
+      const date = time ? new Date(time * 1000).toLocaleString(undefined,
+        {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
+      const mode = first.match_mode?.replaceAll('_', ' ');
+      const map = mapLabel(first.map);
+      const count = clips.length + (clips.length === 1 ? ' clip' : ' clips');
+      const roundCount = new Set(clips.map(clip => Number(clip.round)).filter(round => round > 0)).size;
+      const rounds = roundCount ? roundCount + (roundCount === 1 ? ' round' : ' rounds') : '';
+      const label = [mode && mode[0].toUpperCase() + mode.slice(1), date, count, rounds].filter(Boolean).join(' · ');
+      const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');
       return '<details class=match-group data-match="' + escape(id) + '"' +
-        ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary><strong>' + escape(first.map) +
-        '</strong><span>' + escape(label) + '</span></summary></details>';
+        ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary aria-label="' + escape(accessibleLabel) + '"><strong>' + escape(map) +
+        '</strong><span>' + (label ? ' · ' + escape(label) : '') + '</span></summary></details>';
   };
   function bindGroup(group) {
     const expand = () => {
@@ -998,7 +1142,7 @@ function renderMatches(grid, clips, more, viewChanged) {
         if (!rounds.has(round)) rounds.set(round, []);
         rounds.get(round).push(clip);
       }
-      const sections = [...rounds].sort((a, b) => a[0] - b[0]).map(([round, entries]) => {
+      const sections = [...rounds].sort((a, b) => (a[0] || Infinity) - (b[0] || Infinity)).map(([round, entries]) => {
         const sources = mergeSources.get(JSON.stringify([group.dataset.match, round])) || [];
         const count = sources.length;
         let merge = '';
@@ -1007,12 +1151,12 @@ function renderMatches(grid, clips, more, viewChanged) {
         } else if (count >= 2) {
           const visible = entries.filter(canMergeClip).length;
           const hidden = count - visible;
-          merge = '<button data-merge-round="' + round + '">Merge ' + count + ' clips</button>';
+          merge = '<button data-merge-round="' + round + '">Merge ' + count + ' clips into one round clip</button>';
           if (hidden > 0) merge += '<span class=sub> Includes ' + hidden +
-            (hidden === 1 ? ' clip outside this search.' : ' clips outside this search.') + '</span>';
+            (hidden === 1 ? ' clip hidden by filters.' : ' clips hidden by filters.') + '</span>';
         }
         return '<section class=match-round><h3>' +
-          (round ? 'Round ' + round : 'Round unavailable') + '</h3>' + merge +
+          (round ? 'Round ' + round : 'Clips without a round') + '</h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
       });
       group.insertAdjacentHTML('beforeend', sections.join(''));
@@ -1038,7 +1182,7 @@ function renderMatches(grid, clips, more, viewChanged) {
     for (let i = start; i < grid.children.length; i++) bindGroup(grid.children[i]);
     visibleCards += cardPageSize;
     updateMoreMatches();
-    grid.children[start]?.querySelector('summary')?.focus({preventScroll:true});
+    grid.children[start]?.querySelector('summary')?.focus();
   };
   updateMoreMatches();
 }
@@ -1058,26 +1202,32 @@ function clipCard(c) {
     const statuses = Object.entries(c.uploads || {}).filter(([name]) => name !== 'gallery');
     const targets = statuses.map(([name, status]) =>
       '<span class="tg ' + (status === 'ok' ? 'ok' : 'err') + '" title="' + escape(status) + '">' + escape(name) + '</span>').join('');
-    return '<article class=card data-id="' + id + '"' + '>' +
-      '<button class=thumb data-play aria-label="Play ' + title + '"' + (c.missing ? ' disabled' : '') + '>' +
-      (c.missing || !c.has_thumbnail ? '' : '<img src="' + clipMedia(c.id, 'thumb') + '" alt="" loading=lazy>') +
+    const preview = c.missing ? '<div class="thumb thumb-missing">Video file missing</div>' :
+      '<button class="thumb' + (c.has_thumbnail ? '' : ' thumb-text') + '" data-play aria-label="Play ' + title + '">' +
+      (c.has_thumbnail ? '<img src="' + clipMedia(c.id, 'thumb') + '" alt="" loading=lazy>' : fallbackPreview()) +
       (kill ? '<span class=badge>' + kill + '</span>' : '') +
-      (c.duration ? '<span class="badge dur">' + Math.round(c.duration) + 's</span>' : '') + PLAY + '</button>' +
-      '<div class=body><div class=title contenteditable=plaintext-only role=textbox aria-label="Clip title" data-title="' +
-      title + '">' + title + '</div><div class=meta>' + escape(c.map) +
-      '<span class=sep></span>' + (c.missing ? 'File missing' : fileSize(c.size_bytes || 0)) +
+      (c.duration ? '<span class="badge dur">' + Math.round(c.duration) + 's</span>' : '') +
+      (c.has_thumbnail ? PLAY : '') + '</button>';
+    return '<article class=card data-id="' + id + '"' + '>' +
+      preview +
+      '<div class=body><h2 class=title data-title="' +
+      title + '">' + title + '</h2><div class=meta>' + escape(mapLabel(c.map)) +
+      (c.missing ? '' : '<span class=sep></span>' + fileSize(c.size_bytes || 0)) +
       (!c.missing && c.has_audio === false ? '<span class=sep></span><span>No audio track</span>' : '') + '</div>' +
       (targets ? '<div class=targets>' + targets + '</div>' : '') +
       (exportsPage() ? '<label class=batch-picker><input type=checkbox data-batch-select' +
         (selectedForExport.has(c.id) ? ' checked' : '') + (c.missing ? ' disabled' : '') +
-        ' aria-label="Select ' + title + ' for export">Select for export</label>' : '') +
+        ' aria-label="' + (c.missing ? 'Unavailable for export: ' + title + ' is missing' :
+          'Select ' + title + ' for export') + '">' + (c.missing ? 'Video missing' : 'Select for export') + '</label>' : '') +
       '<div class=actions>' + (c.missing
         ? '<a href="' + reconnectClipsLink() + '">Reconnect clips</a>'
-        : '<button data-share>Share</button>') + '<details class=card-more><summary>More</summary><div class=card-more-actions>' +
+        : '<button data-share aria-label="Share ' + title + '">Share</button>') + '<details class=card-more name=clip-actions><summary aria-label="More actions for ' +
+      title + '">More</summary><div class=card-more-actions>' +
       '<button class="fav ' + (c.favorite ? 'on' : '') +
-      '" data-fav aria-pressed="' + Boolean(c.favorite) + '">' + (c.favorite ? 'Favorited' : 'Favorite') +
-      '</button><button data-rename>Rename</button><button data-collection>Collections</button>' +
-      '<button class=danger data-delete>Move to trash</button></div></details></div></div></article>';
+      '" data-fav>' + (c.favorite ? 'Remove from Favorites' : 'Add to Favorites') +
+      '</button><button data-rename>Rename</button><button data-collection>Edit collections</button>' +
+      '<button class=danger data-delete' + (c.favorite ? ' hidden' : '') +
+      '>Move to trash</button></div></details></div></div></article>';
 }
 
 function bindCard(card) {
@@ -1096,8 +1246,20 @@ function bindCard(card) {
   };
   const title = card.querySelector('[data-title]');
   const rename = card.querySelector('[data-rename]');
+  const more = card.querySelector('.card-more');
+  const moreButton = more.querySelector('summary');
+  const play = card.querySelector('[data-play]');
+  more.onkeydown = event => {
+    if (event.key !== 'Escape' || !more.open) return;
+    event.preventDefault();
+    more.open = false;
+    moreButton.focus();
+  };
   rename.onclick = () => {
-    card.querySelector('.card-more').open = false;
+    more.open = false;
+    title.contentEditable = 'plaintext-only';
+    title.setAttribute('role', 'textbox');
+    title.setAttribute('aria-label', 'Clip title');
     title.focus();
     const range = document.createRange();
     range.selectNodeContents(title);
@@ -1105,22 +1267,39 @@ function bindCard(card) {
     selection.removeAllRanges();
     selection.addRange(range);
   };
-  card.querySelector('[data-play]').onclick = () => playVideo(id);
+  if (play) {
+    play.onclick = () => playVideo(id);
+    const thumbnail = play.querySelector('img');
+    if (thumbnail) {
+      const showTextPreview = () => {
+        // The thumbnail route returns a 1px placeholder for missing images.
+        if (thumbnail.naturalWidth > 1) return;
+        thumbnail.insertAdjacentHTML('beforebegin', fallbackPreview());
+        thumbnail.remove();
+        play.querySelector('.play')?.remove();
+        play.classList.add('thumb-text');
+      };
+      thumbnail.onload = thumbnail.onerror = showTextPreview;
+      if (thumbnail.complete) showTextPreview();
+    }
+  }
   title.onkeydown = event => {
     if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
     event.preventDefault();
     if (event.key === 'Escape') title.textContent = title.dataset.title;
-    title.blur();
+    moreButton.focus();
   };
   title.onblur = async () => {
     if (rename.disabled) return;
     const text = title.textContent.trim();
+    title.removeAttribute('contenteditable');
+    title.removeAttribute('role');
+    title.removeAttribute('aria-label');
     if (text === title.dataset.title) {
       title.textContent = title.dataset.title;
       return;
     }
     rename.disabled = true;
-    title.contentEditable = 'false';
     try {
       const r = await api(clipApi(id), jsonPost({title: text}));
       if (r.error || typeof r.title !== 'string') {
@@ -1135,21 +1314,36 @@ function bindCard(card) {
         clipSearchText.delete(clip);
       }
       title.textContent = title.dataset.title = r.title || 'Untitled';
-      if ($('#clipSearch').value.trim()) loadClips();
+      play?.setAttribute('aria-label', 'Play ' + title.dataset.title);
+      moreButton.setAttribute('aria-label', 'More actions for ' + title.dataset.title);
+      share?.setAttribute('aria-label', 'Share ' + title.dataset.title);
+      if (batchPick) batchPick.setAttribute('aria-label', batchPick.disabled
+        ? 'Unavailable for export: ' + title.dataset.title + ' is missing'
+        : 'Select ' + title.dataset.title + ' for export');
+      const search = $('#clipSearch');
+      const filtered = search.value.trim() || $('#clipFilter').value === 'manual';
+      const restoreFocus = document.activeElement === moreButton;
+      if (filtered && card.isConnected && activePage !== 'logs' && (restoreFocus || !clipGridHasFocus())) {
+        renderClips();
+        if (restoreFocus) {
+          const next = $('#clipGrid').querySelector('.card[data-id="' + CSS.escape(id) + '"] .card-more summary');
+          (next || search).focus({preventScroll:true});
+        }
+      }
     } finally {
       rename.disabled = false;
-      title.contentEditable = 'plaintext-only';
     }
   };
   const favorite = card.querySelector('[data-fav]');
+  const remove = card.querySelector('[data-delete]');
   favorite.onclick = () => busy(favorite, '', async () => {
-    const r = await api(clipApi(id), jsonPost({favorite: favorite.getAttribute('aria-pressed') !== 'true'}));
+    const r = await api(clipApi(id), jsonPost({favorite: !clipsById.get(id)?.favorite}));
     if (r.error) { toast(r.error); return; }
     const clip = clipsById.get(id);
     if (clip) clip.favorite = r.favorite;
     favorite.classList.toggle('on', r.favorite);
-    favorite.setAttribute('aria-pressed', r.favorite);
-    favorite.textContent = r.favorite ? 'Favorited' : 'Favorite';
+    favorite.textContent = r.favorite ? 'Remove from Favorites' : 'Add to Favorites';
+    remove.hidden = r.favorite;
     if (activePage === 'favorites') {
       const restoreFocus = card.contains(document.activeElement);
       const index = [...$('#clipGrid').children].indexOf(card);
@@ -1164,7 +1358,6 @@ function bindCard(card) {
   });
   const share = card.querySelector('[data-share]');
   if (share) share.onclick = () => openShare(id);
-  const remove = card.querySelector('[data-delete]');
   remove.onclick = () => {
     busy(remove, '', async () => {
       const r = await changeDeletedClip(id, 'trash');
@@ -1190,8 +1383,10 @@ function openCollections(id) {
   collectionGeneration++;
   $('#collectionClipTitle').textContent = clip.title || 'Untitled';
   $('#newCollection').value = '';
+  $('#newCollection').disabled = false;
   $('#collectionStatus').textContent = '';
   const choices = $('#collectionChoices');
+  choices.disabled = false;
   for (const label of choices.querySelectorAll('label')) label.remove();
   for (const name of allCollections()) {
     const label = document.createElement('label');
@@ -1224,7 +1419,17 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
   const generation = collectionGeneration;
   const id = collectionClip;
   const page = activePage;
-  const result = await api(clipApi(id), jsonPost({collections:[...collections]}));
+  const fields = [$('#collectionChoices'), $('#newCollection')];
+  for (const field of fields) field.disabled = true;
+  $('#collectionStatus').textContent = '';
+  let result;
+  try {
+    result = await api(clipApi(id), jsonPost({collections:[...collections]}));
+  } finally {
+    if (generation === collectionGeneration) {
+      for (const field of fields) field.disabled = false;
+    }
+  }
   const sameDialog = dialog.open && generation === collectionGeneration;
   if (result.error || !Array.isArray(result.collections)) {
     const error = result.error || 'Could not update collections.';
@@ -1259,6 +1464,7 @@ function selectCollectionClips(clips) {
   }
   selectedForExport.clear();
   for (const id of ids) selectedForExport.add(id);
+  showExportSelection(true);
   renderClips();
 }
 
@@ -1283,15 +1489,16 @@ async function loadDeletedClips() {
   const list = $('#deletedList');
   list.replaceChildren();
   const count = result.clips.length;
-  const bytes = result.total_bytes;
+  const bytes = result.reclaimable_bytes;
   status.textContent = count
-    ? count + (count === 1 ? ' deleted clip' : ' deleted clips') + (bytes ? ' · ' + fileSize(bytes) + ' on disk' : '')
+    ? count + (count === 1 ? ' deleted clip' : ' deleted clips') + (bytes ? ' · Can free ' + fileSize(bytes) : '')
     : 'No deleted clips.';
   for (const clip of result.clips) {
     const item = document.createElement('li');
     const title = document.createElement('p');
     const clipTitle = clip.title || 'Untitled clip';
     title.textContent = clipTitle + (clip.missing ? ' · File missing' : ' · ' + fileSize(clip.size_bytes));
+    if (!clip.missing && clip.shared_file) title.textContent += ' · Shared video';
     item.append(title);
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
@@ -1299,7 +1506,10 @@ async function loadDeletedClips() {
       const button = document.createElement('button');
       button.textContent = label;
       button.onclick = () => {
-        if (action === 'delete' && !confirm('Permanently delete “' + clipTitle + '” and its video?')) return;
+        if (action === 'delete') {
+          const video = clip.missing || clip.shared_file ? '' : ' and its video';
+          if (!confirm('Permanently delete “' + clipTitle + '”' + video + '?')) return;
+        }
         busy(button, '', async () => {
           const response = await changeDeletedClip(clip.id, action);
           if (response.error) { $('#deletedStatus').textContent = response.error; return; }
@@ -1344,6 +1554,13 @@ $('#undoDelete').onclick = () => busy($('#undoDelete'), '', async () => {
   toast('Clip restored.');
 });
 
+const toggleClipSelection = $('#toggleClipSelection');
+function showExportSelection(show) {
+  $('#clipGrid').toggleAttribute('data-export-selection', show);
+  toggleClipSelection.setAttribute('aria-pressed', String(show));
+}
+toggleClipSelection.onclick = () => showExportSelection(toggleClipSelection.getAttribute('aria-pressed') !== 'true');
+
 function renderBatchSelection() {
   const count = selectedForExport.size;
   $('#batchSelection').hidden = !exportsPage() || count === 0;
@@ -1381,13 +1598,26 @@ async function loadBatchJobs(force = false) {
   const error = data.error || (!data.unchanged && !Array.isArray(data.jobs) ? 'Could not refresh exports.' : '');
   if (status.textContent !== error) status.textContent = error;
   $('#batchLoadError').hidden = !exportsPage() || !error;
-  if (error) return;
+  if (error) {
+    $('#batchStatus').textContent = '';
+    $('#batchStatus').hidden = true;
+    return;
+  }
   const panel = $('#batchJobs');
   panel.dataset.zipAvailable = data.zip_available;
   if (data.unchanged) {
     panel.hidden = !exportsPage() || !panel.childElementCount;
     return;
   }
+  const items = data.jobs.flatMap(job => job.items);
+  const progressLabels = {ready:'ready to download', working:'being prepared', queued:'waiting for a break in CS2', error:'failed'};
+  const progress = ['ready', 'working', 'queued', 'error'].map(state =>
+    [state, items.filter(item => item.state === state).length]).filter(([, count]) => count)
+    .map(([state, count]) => count + ' ' + progressLabels[state]);
+  const progressText = progress.length ? 'After-match exports: ' + progress.join(', ') + '.' : '';
+  const batchStatus = $('#batchStatus');
+  batchStatus.hidden = !exportsPage() || !progressText;
+  if (batchStatus.textContent !== progressText) batchStatus.textContent = progressText;
   const focused = panel.contains(document.activeElement) ? document.activeElement : null;
   batchRevision = data.revision;
   panel.hidden = !exportsPage() || !data.jobs.length;
@@ -1416,7 +1646,7 @@ async function loadBatchJobs(force = false) {
     const replacement = [...panel.querySelectorAll('a[href], button[data-remove-batch]')].find(control =>
       control.getClientRects().length && !control.disabled &&
       (focused.matches('a[href]') ? control.href === focused.href :
-        control.dataset.removeBatch === focused.dataset.removeBatch));
+        focused.matches('button[data-remove-batch]') && control.dataset.removeBatch === focused.dataset.removeBatch));
     const previousBatch = focused.closest('.batch-job');
     const batch = previousBatch && document.getElementById(previousBatch.id);
     const target = replacement || (batch?.getClientRects().length ? batch : null) ||
@@ -1476,7 +1706,7 @@ function scheduleClipSearch(event) {
   clearTimeout(clipSearchTimer);
   if (activePage === 'collections') $('#selectCollection').disabled = true;
   if (event.isComposing) return;
-  if (!event.target.value) renderClips();
+  if (!event.target.value || library.length <= cardPageSize) renderClips();
   else clipSearchTimer = setTimeout(renderClips, 100);
 }
 $('#clipSearch').oninput = scheduleClipSearch;
@@ -1499,10 +1729,19 @@ function openShare(id, selection, clip = clipsById.get(id)) {
     fileSize(clip.size_bytes || 0);
   $('#shareName').textContent = (clip.title || 'Untitled') + ' · ' + size;
   $('#shareTitle').textContent = selection ? 'Share selection' : 'Share clip';
+  $('#shareCopyOptions').open = Boolean(selection);
+  $('#shareCopySummary').textContent = selection ? 'Export options' : 'Make a smaller copy';
   $('#downloadClip').hidden = Boolean(selection);
   $('#downloadClip').href = clipMedia(id, 'download');
-  $('#sendClip').hidden = Boolean(selection) || !shareTargets;
+  renderShareTargets();
   $('#shareDialog').showModal();
+}
+function renderShareTargets() {
+  const destinationNames = shareTargetNames.map(name => ({telegram:'Telegram', discord:'Discord', youtube:'YouTube'}[name] || name));
+  $('#sendClip').textContent = destinationNames.length
+    ? 'Send to ' + destinationNames.join(', ')
+    : 'Send to enabled destinations';
+  $('#sendClip').hidden = Boolean(shareWindow) || !shareTargets;
 }
 function estimatedSelectionBytes(clip, selection, duration) {
   return Math.round(clip.size_bytes * (selection.end - selection.start) / duration);
@@ -1514,6 +1753,7 @@ function clearShareCopy() {
   $('#downloadCopy').removeAttribute('href');
   $('#shareStatus').textContent = '';
   $('#viewQueuedExports').hidden = true;
+  delete $('#viewQueuedExports').dataset.job;
   $('#queueCopy').hidden = false;
   $('#prepareCopy').hidden = false;
 }
@@ -1533,6 +1773,7 @@ async function queueShare(clipId, payload, generation) {
   }
   $('#shareStatus').textContent = 'Export queued. It will run between matches or when CS2 closes.';
   $('#viewQueuedExports').hidden = false;
+  $('#viewQueuedExports').dataset.job = result.job.id;
   $('#queueCopy').hidden = true;
   $('#prepareCopy').hidden = true;
   $('#viewQueuedExports').focus();
@@ -1547,10 +1788,17 @@ $('#queueCopy').onclick = () => busy($('#queueCopy'), 'Queuing…', async () => 
     $('#shareLimit').disabled = false;
   }
 });
-$('#viewQueuedExports').onclick = () => {
+$('#viewQueuedExports').onclick = async () => {
+  const id = $('#viewQueuedExports').dataset.job;
   $('#shareDialog').close();
-  openTab('matches');
-  loadBatchJobs(true);
+  if (!exportsPage()) openTab('matches');
+  const page = activePage;
+  const focus = document.activeElement;
+  await loadBatchJobs(true);
+  if (activePage !== page || document.activeElement !== focus) return;
+  const job = document.getElementById('export-' + encodeURIComponent(id));
+  const target = job || (!$('#batchLoadError').hidden ? $('#retryBatchLoad') : null);
+  target?.focus();
 };
 $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async () => {
   clearShareCopy();
@@ -1609,6 +1857,7 @@ $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
 let logsRequestPending = false;
 const logBox = $('#logBox');
 const logStatus = $('#logStatus');
+const retryLogs = $('#retryLogs');
 const latestLog = $('#latestLog');
 function atLatestLog() {
   return logBox.scrollHeight - logBox.clientHeight - logBox.scrollTop <= 8;
@@ -1622,6 +1871,7 @@ latestLog.onclick = () => {
   updateLogPosition();
 };
 logBox.onscroll = updateLogPosition;
+retryLogs.onclick = loadLogs;
 async function loadLogs() {
   if (logsRequestPending) return;
   logsRequestPending = true;
@@ -1634,16 +1884,26 @@ async function loadLogs() {
   const error = r.error || (!Array.isArray(r.lines) ? 'Could not refresh the recorder log.' : '');
   if (logStatus.textContent !== error) logStatus.textContent = error;
   logStatus.hidden = !error;
+  if (!error && document.activeElement === retryLogs) logBox.focus({preventScroll:true});
+  retryLogs.hidden = !error;
   if (error) {
     if (logBox.textContent === 'Loading…') logBox.textContent = 'Recorder log unavailable.';
     return;
   }
   const next = r.lines.join('\\n') || 'No activity yet.';
+  logBox.dataset.empty = String(r.lines.length === 0);
   if (logBox.textContent !== next) {
     const follow = atLatestLog();
     const position = logBox.scrollTop;
     logBox.textContent = next;
     logBox.scrollTop = follow ? logBox.scrollHeight : position;
+  }
+  const returned = pendingReturnView;
+  if (returned?.tab === 'logs') {
+    pendingReturnView = null;
+    logBox.scrollTop = returned.logFollow ? logBox.scrollHeight :
+      Math.min(returned.logScroll, Math.max(0, logBox.scrollHeight - logBox.clientHeight));
+    requestAnimationFrame(() => window.scrollTo(0, returned.scroll));
   }
   updateLogPosition();
 }
@@ -1659,11 +1919,15 @@ async function loadAppHealth(downloads = false) {
   $('#healthEnabled').checked = data.enabled;
   $('#healthReport').hidden = !data.enabled;
   const total = data.latest_release_downloads;
-  $('#downloadCount').textContent = total == null ? '—' : total.toLocaleString();
+  $('#downloadCount').textContent = total == null ? 'Not checked' : total.toLocaleString() + ' downloads';
   if (downloads) $('#healthMessage').textContent = data.download_error ?
     data.download_error + formatRetryTime(data.retry_at) :
     (total == null ? 'GitHub did not report a download count.' : 'Download count refreshed.');
-  if (!data.enabled) return;
+  if (!data.enabled) {
+    $('#healthCopy').value = '';
+    $('#healthCopy').hidden = true;
+    return;
+  }
   const n = data.counts || {};
   const stats = [
     ['Built-in capture starts', n.capture_ready],
@@ -1697,36 +1961,35 @@ $('#healthEnabled').onchange = async () => {
   }
 };
 $('#refreshDownloads').onclick = () => busy($('#refreshDownloads'), 'Checking…', () => loadAppHealth(true));
+async function copyReport(report, fallback) {
+  const text = JSON.stringify(report, null, 2);
+  try {
+    await navigator.clipboard.writeText(text);
+    fallback.hidden = true;
+    fallback.value = '';
+    return true;
+  } catch {
+    fallback.value = text;
+    fallback.hidden = false;
+    if (fallback.getClientRects().length) {
+      fallback.focus();
+      fallback.select();
+    }
+    return false;
+  }
+}
 $('#copyHealth').onclick = () => busy($('#copyHealth'), '', async () => {
   const counts = await loadAppHealth();
   if (!counts || !Object.keys(counts).length) return;
-  try {
-    await navigator.clipboard.writeText(JSON.stringify(counts, null, 2));
-    $('#healthMessage').textContent = 'App health report copied.';
-  } catch {
-    $('#healthMessage').textContent = 'Could not copy the app health report.';
-  }
+  const copied = await copyReport(counts, $('#healthCopy'));
+  $('#healthMessage').textContent = copied ? 'App health report copied.' : 'Copy the report from the text box with Ctrl+C.';
 });
 
 $('#copyDiagnostics').onclick = () => busy($('#copyDiagnostics'), 'Copying…', async () => {
   const diagnostics = await api('/api/diagnostics');
   if (diagnostics.error) { toast(diagnostics.error); return; }
-  const text = JSON.stringify(diagnostics, null, 2);
-  const fallback = $('#diagnosticCopy');
-  try {
-    await navigator.clipboard.writeText(text);
-    fallback.hidden = true;
-    fallback.value = '';
-    toast('Recorder diagnostics copied.');
-  } catch {
-    fallback.value = text;
-    fallback.hidden = false;
-    if (activePage === 'logs') {
-      fallback.focus();
-      fallback.select();
-    }
-    toast('Copy the selected diagnostics with Ctrl+C.');
-  }
+  const copied = await copyReport(diagnostics, $('#diagnosticCopy'));
+  toast(copied ? 'Recorder diagnostics copied.' : 'Copy the diagnostics from the text box with Ctrl+C.');
 });
 
 const player = $('#player');
@@ -1945,8 +2208,12 @@ function formatRetryTime(timestamp) {
   return timestamp ? ' Try after ' + new Date(timestamp * 1000).toLocaleString(
     [], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '.' : '';
 }
+let updateCheckRequest = 0;
 async function checkUpdate(manual = false) {
+  const request = ++updateCheckRequest;
+  if (manual) $('#updStatus').textContent = 'Checking for updates…';
   const r = await api('/api/update/check' + (manual ? '?manual=1' : ''));
+  if (request !== updateCheckRequest) return;
   if (r.update) showUpdate(r);
   if (manual) {
     const retry = formatRetryTime(r.retry_at);
@@ -1955,6 +2222,7 @@ async function checkUpdate(manual = false) {
     if ($('#desktop').dataset.rail === 'compact') toast(status);
   }
   const p = await api('/api/update/progress');
+  if (request !== updateCheckRequest) return;
   if (p.state === 'downloading' || p.state === 'installing') {
     pollUpdate();
   } else if (!p.error && !r.error && !r.update) {
@@ -2002,7 +2270,15 @@ $('#upBtn').onclick = async () => {
   });
   if (started) pollUpdate();
 };
-$('#checkUpd').onclick = () => busy($('#checkUpd'), '', () => checkUpdate(true));
+$('#checkUpd').onclick = () => busy($('#checkUpd'), '', async () => {
+  const button = $('#checkUpd');
+  button.setAttribute('aria-label', 'Checking for updates');
+  try {
+    await checkUpdate(true);
+  } finally {
+    button.setAttribute('aria-label', 'Check for updates');
+  }
+});
 const setupMessage = sessionStorage.getItem('aegisSetupMessage');
 if (setupMessage) { toast(setupMessage); sessionStorage.removeItem('aegisSetupMessage'); }
 let backgrounded = false;
@@ -2020,15 +2296,46 @@ window.__roundLatchVisible = visible => {
   if (visible) refreshVisibleDashboard();
 };
 document.addEventListener('visibilitychange', refreshVisibleDashboard);
-const initialTab = location.hash.slice(1);
-if (Object.hasOwn(dashboardTabs, initialTab) && initialTab !== 'clips') {
-  openTab(initialTab);
-  loadStatus();
-} else refreshVisibleDashboard();
-if (initialTab === 'deleted') {
-  history.replaceState(history.state, '', location.pathname + location.search);
-  $('#openDeleted').click();
+function syncDashboardLocation() {
+  const tab = location.hash.slice(1) || 'clips';
+  if (tab === 'deleted') {
+    const hash = activePage === 'clips' ? '' : '#' + activePage;
+    history.replaceState(history.state, '', location.pathname + location.search + hash);
+    $('#openDeleted').click();
+  } else if (Object.hasOwn(dashboardTabs, tab)) {
+    let returned;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(returnViewKey) || 'null');
+      sessionStorage.removeItem(returnViewKey);
+      if (saved?.tab === tab && Array.isArray(saved.filters) && saved.filters.length === libraryFilters.length) {
+        const defaults = ['', 'all', 'newest'];
+        const filters = saved.filters.map((value, index) => typeof value === 'string' ? value : defaults[index]);
+        const matches = Array.isArray(saved.matches) ? new Map(saved.matches.filter(entry =>
+          Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' && typeof entry[1] === 'boolean')) : undefined;
+        returned = {
+          tab, filters,
+          scroll:Number.isFinite(saved.scroll) ? Math.max(0, saved.scroll) : 0,
+          limit:Number.isSafeInteger(saved.limit) ? Math.max(cardPageSize, saved.limit) : cardPageSize,
+          logScroll:Number.isFinite(saved.logScroll) ? Math.max(0, saved.logScroll) : 0,
+          logFollow:saved.logFollow === true,
+          matches
+        };
+        libraryViews.set(tab, returned);
+        pendingReturnView = returned;
+        if (tab === activePage) libraryFilters.forEach((id, index) => { $(id).value = filters[index]; });
+      }
+    } catch {}
+    if (tab !== activePage) openTab(tab);
+    else if (returned && libraryRevision) {
+      renderClips(returned);
+      pendingReturnView = null;
+      requestAnimationFrame(() => window.scrollTo(0, returned.scroll));
+    }
+  }
 }
+window.addEventListener('hashchange', syncDashboardLocation);
+syncDashboardLocation();
+refreshVisibleDashboard();
 if (%AUTO_UPDATE%) checkUpdate();
 setInterval(() => { if (!document.hidden && !backgrounded) loadStatus(); }, 3000);
 setInterval(() => {
@@ -2054,7 +2361,7 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .settings-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
 .settings-nav{position:sticky;top:83px;display:grid;gap:5px}
 .settings-section-picker{display:none}
-.step{scroll-margin-top:70px}
+.step{scroll-margin-top:200px}
 .hint{color:var(--muted);margin:6px 0 16px}
 .step{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
   padding:clamp(12px,2.1vw,22px);min-width:0}
@@ -2062,11 +2369,17 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .row{display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(90px,1fr);
   gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .row label{font-weight:600}.row small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+#defaultClipsFolder{overflow-wrap:anywhere}
+.input-with-action{display:flex;gap:6px;align-items:center}
+.input-with-action input{flex:1;min-width:0}
 .row input[type=checkbox]{appearance:none;width:38px;height:22px;padding:0;margin:0;justify-self:end;
   border-radius:99px;background:#333944;position:relative;cursor:pointer}
 .row input[type=checkbox]::before{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#c4cbd5}
 .row input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
 .row input[type=checkbox]:checked::before{left:19px;background:#18201a}
+.row input[type=checkbox]:disabled{opacity:1;cursor:not-allowed}
+.row input[type=checkbox]:checked:disabled{background:#414853;border-color:#414853}
+.row input[type=checkbox]:checked:disabled::before{background:#aab3c0}
 @media(forced-colors:active){
   .row input[type=checkbox]{appearance:auto;width:20px;height:20px;border-radius:0}
   .row input[type=checkbox]::before{content:none}
@@ -2081,11 +2394,11 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .settings-actions .foot{margin:0 0 0 auto}
 details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--txt);font-weight:600;padding:10px 0}
 #testVideo{width:100%;margin-top:12px;border-radius:var(--r);background:#000}
-@media(max-width:660px){
+@media(max-width:720px){
   .settings-layout{display:block}
   .settings-nav{display:none}
-  .settings-section-picker{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .settings-section-picker select{min-width:0;padding:7px 9px}
+  .settings-section-picker{display:block}
   .settings-actions{padding:8px;margin-top:10px}
 }
 @media(max-width:420px){.row{grid-template-columns:minmax(0,1fr);gap:6px}.row input[type=checkbox]{justify-self:start}}
@@ -2094,30 +2407,30 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 <header class=topbar>
   <div class=brand>%BRAND_LOGO% <span>RoundLatch</span></div>
   <div class=settings-controls>
+    <div class=settings-section-picker><select id=settingsSection aria-label="Settings section"></select></div>
     <a class=settings-link id=backToLibrary href="/" hidden>Back to library</a>
   </div>
 </header>
 <main class=wizard>
   <header class=page-heading><h1 id=settingsTitle tabindex="-1">Settings</h1></header>
   <div class=settings-search role=search>
-    <input type=search id=findSetting placeholder="Find a setting, such as audio, hotkey or save folder"
+    <input type=search id=findSetting placeholder="Find a setting"
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
     <div id=settingResults aria-live=polite></div>
   </div>
-  <label class=settings-section-picker>Section <select id=settingsSection></select></label>
   <div class=settings-layout>
   <nav class=settings-nav aria-label="Settings sections">
+    <a class=rail-item href="#connection">Connect CS2</a>
     <a class=rail-item href="#recording">Recording</a>
-    <a class=rail-item href="#storage">Storage</a>
-    <a class=rail-item href="#connection">CS2 connection</a>
     <a class=rail-item href="#highlights">Highlights</a>
-    <a class=rail-item href="#capture-test">Test recording</a>
+    <a class=rail-item href="#storage">Storage</a>
     <a class=rail-item href="#sharing">Sharing</a>
+    <a class=rail-item href="#capture-test">Test recording</a>
   </nav>
   <div>
   <section class=step id=connection data-settings-panel hidden>
     <h2>Counter-Strike 2</h2>
-    <p class=hint>Connect CS2 so RoundLatch knows when to save your highlights.</p>
+    <p class=hint id=connectionHint>Connect CS2 so RoundLatch knows when to save your highlights.</p>
     <div class=statusline id=detectOut role=status>Checking your Steam libraries…</div>
     <div class=foot>
       <button class=primary id=connectBtn>Connect CS2</button>
@@ -2133,14 +2446,14 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=row><label for=rec_backend>Recorder</label><select id=rec_backend>
       <option value=builtin>Built-in</option><option value=obs>OBS Studio</option>
     </select></div>
-    <div class=row><label for=replay_hotkey>Save replay shortcut<small>Press a key combination here, then save. The shortcut works while RoundLatch runs in the background.</small></label>
-      <div><input id=replay_hotkey readonly placeholder="Press a shortcut">
-      <button class=ghost id=clearHotkey>Clear</button>
+    <div class=row><label for=replay_hotkey>Save replay shortcut<small>Works while RoundLatch runs in the background.</small></label>
+      <div><div class=input-with-action><input id=replay_hotkey readonly placeholder="Press a shortcut">
+      <button class=ghost id=clearHotkey>Clear</button></div>
       <p class=statusline id=hotkeyStatus role=status></p></div>
     </div>
     <div id=builtinFields>
     <div class=row><label for=rec_clip>Manual replay length<small>Seconds saved by Save replay.</small></label><input type=number id=rec_clip min=5 max=120 value=30></div>
-    <div class=row><label for=rec_window>Capture only the CS2 window<small>Pauses when you switch away. Use CS2-only audio to keep other apps out of recordings.</small></label>
+    <div class=row><label for=rec_window>Capture only the CS2 window<small>Pauses when you switch away.</small></label>
       <input type=checkbox id=rec_window></div>
     <div class=row><label for=audio_source>Recording audio<small id=audioSourceHelp></small></label>
       <select id=audio_source><option value=off>Off</option><option value=cs2>CS2 only</option><option value=desktop>Desktop audio</option></select></div>
@@ -2151,16 +2464,16 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
         <audio id=audioPreviewPlayer controls hidden></audio>
         <p id=audioPreviewStatus role=status></p></div>
     </div>
-    <div class=row><label for=rec_compact>Compact recording<small>Uses less video bitrate while keeping the recording resolution and frame rate. Fine detail can change.</small></label><input type=checkbox id=rec_compact></div>
-    <div class=row><label for=rec_performance>Prioritize game FPS<small>Records at up to 30 FPS, uses the GPU directly when supported, and skips highlight effects.</small></label><input type=checkbox id=rec_performance checked></div>
-    <div class=row><label for=rec_gate>Capture only while CS2 is open</label><input type=checkbox id=rec_gate checked></div>
-    <details id=qualityDetails><summary>Advanced capture quality</summary>
+    <div class=row><label for=rec_performance>Prioritize game FPS<small>Caps recording at 30 FPS and skips highlight effects.</small></label><input type=checkbox id=rec_performance checked></div>
+    <details id=qualityDetails><summary>Advanced capture settings</summary>
     <div class=row><label for=rec_preset>Quality preset<small id=qualityHint></small></label><select id=rec_preset>
       <option value=light>Low impact · 540p at 24 fps</option>
       <option value=gpu_only>Direct GPU only · up to 30 fps</option>
       <option value=low>720p · 30 fps</option><option value=medium selected>900p · 30 fps</option>
       <option value=high>1080p · 60 fps</option><option value=source>Native · 60 fps</option>
     </select></div>
+    <div class=row><label for=rec_compact>Compact recording<small>Smaller files with the same resolution and frame rate. Fine detail may change.</small></label><input type=checkbox id=rec_compact></div>
+    <div class=row><label for=rec_gate>Capture only while CS2 is open</label><input type=checkbox id=rec_gate checked></div>
     </details>
     </div>
     <div id=obsFields hidden>
@@ -2172,12 +2485,13 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </section>
   <section class=step id=storage data-settings-panel hidden>
     <h2>Clip storage</h2>
-    <p class=hint>Choose where RoundLatch saves new clips. Clips already in the library keep their original location.</p>
-    <div class=row><label for=clips_dir>Save clips to<small>Leave blank to use the default clip folder.</small></label>
-      <div><input id=clips_dir placeholder="Default clips folder" spellcheck=false>
-      <button class=ghost id=browseClips hidden>Browse folders</button></div>
+    <p class=hint>Changing the folder applies to new clips.</p>
+    <div class=row><label for=clips_dir>Save clips to<small id=defaultClipsFolder>Leave blank to use the default folder.</small>
+      <small id=obsClipsFolder hidden>With this field blank, manual replays stay in the OBS replay folder.</small></label>
+      <div class=input-with-action><input id=clips_dir placeholder="Default clips folder" spellcheck=false>
+      <button class=ghost id=browseClips aria-label="Browse for clip folder" hidden>Browse</button></div>
     </div>
-    <div class=row><label for=clipBudget>Clip storage budget (GiB)<small>Use 0 for no limit. Includes Recently deleted clips. Existing clips stay in place when the budget is full.</small></label>
+    <div class=row><label for=clipBudget>Storage limit (GiB)<small>0 means no limit. Recently deleted clips count toward the limit.</small></label>
       <input id=clipBudget type=number min=0 max=4096 step=1 value=0></div>
     <div class=foot>
       <span class=statusline id=budgetUsage role=status>Storage usage has not been checked.</span>
@@ -2192,36 +2506,45 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
         <button id=chooseBackupInput hidden>Choose existing backup</button></div>
       <div class=row><label for=backupVideos>Include videos when creating a backup</label>
         <input id=backupVideos type=checkbox></div>
-      <div class=row><label for=restoreFolder>Restore videos to<small>Leave blank to use your clip folder. For metadata-only backups, choose the folder that holds the original videos.</small></label>
+      <div class=row><label for=restoreFolder>Restore folder<small>Leave blank to use your clip folder. If the ZIP has no videos, enter the folder where they already live.</small></label>
         <input id=restoreFolder spellcheck=false></div>
       <div class=dialog-actions><button id=createBackup>Create backup</button><button id=restoreBackup>Restore backup</button></div>
-      <p id=backupStatus role=status></p>
+      <p class=statusline id=backupStatus role=status></p>
     </details>
     <details id=reconnect>
-      <summary>Reconnect moved clips</summary>
-      <p class=hint>Enter the old and new folder paths. RoundLatch reconnects missing videos with matching filenames and subfolders.</p>
-      <div class=row><label for=oldClipFolder>Original folder</label><input id=oldClipFolder spellcheck=false></div>
-      <div class=row><label for=newClipFolder>Moved folder</label><input id=newClipFolder spellcheck=false></div>
-      <button id=reconnectClips>Reconnect clips</button>
-      <p id=reconnectStatus role=status></p>
+      <summary>Find clips after moving folders</summary>
+      <p class=hint>Choose the old folder and the folder where the videos are now. RoundLatch relinks clips when their filenames and subfolders match.</p>
+      <form id=reconnectForm>
+      <div class=row><label for=oldClipFolder>Original folder</label><div class=input-with-action>
+        <input id=oldClipFolder spellcheck=false required><button class=ghost id=browseOldClipFolder type=button aria-label="Browse for original folder" hidden>Browse</button>
+      </div></div>
+      <div class=row><label for=newClipFolder>Moved folder</label><div class=input-with-action>
+        <input id=newClipFolder spellcheck=false required><button class=ghost id=browseNewClipFolder type=button aria-label="Browse for moved folder" hidden>Browse</button>
+      </div></div>
+      <div class=dialog-actions>
+        <button id=reconnectClips type=submit>Reconnect clips</button>
+        <a class=settings-link id=returnAfterReconnect href="/" hidden>Return to library</a>
+      </div>
+      <p class=statusline id=reconnectStatus role=status></p>
+      </form>
     </details>
   </section>
   <section class=step id=capture-test data-settings-panel hidden>
     <h2>Test recording</h2>
-    <p class=hint id=testHelp>Record five seconds of your screen outside a match. Test clips are saved in your library.</p>
-    <p class="statusline err" id=ffmpegNotice hidden>FFmpeg is missing. Install RoundLatch with the Windows installer to use recording tests.</p>
+    <p class=hint id=testHelp>Test clips appear in your library.</p>
+    <p class=statusline id=ffmpegNotice role=status>Checking FFmpeg before enabling recording tests…</p>
     <div class=foot>
-      <button class=primary id=captureBtn>Test screen capture</button>
-      <button class=ghost id=previewBtn>Test playback with a sample</button>
-      <button class=ghost id=checkReplay>Test replay shortcut and audio</button>
+      <button class=primary id=checkReplay disabled>Test a CS2 replay</button>
+      <button class=ghost id=captureBtn disabled>Record 5 seconds of your screen</button>
+      <button class=ghost id=previewBtn disabled>Play a sample clip</button>
     </div>
     <div class=statusline id=testOut role=status></div>
-    <video id=testVideo controls playsinline hidden></video>
+    <video id=testVideo controls playsinline aria-label="Test recording playback" hidden></video>
   </section>
   <section class=step id=highlights data-settings-panel hidden>
     <h2>Automatic highlights</h2>
     <p class=hint>RoundLatch joins short moments around kills and cuts longer gaps between them.</p>
-    <div class=row><label for=highlight_modes>Record highlights in</label><select id=highlight_modes>
+    <div class=row><label for=highlight_modes>Record highlights in<small id=modeLimitsHint hidden></small></label><select id=highlight_modes>
       <option value=no_deathmatch>All modes except Deathmatch</option>
       <option value=competitive>Competitive, Premier, and Wingman</option>
       <option value=all>All modes</option>
@@ -2229,7 +2552,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     </select></div>
     <details>
       <summary>Clip limits by match mode</summary>
-      <p class=hint>Use −1 to follow the mode setting, 0 to skip the mode, or 1–20 to enable it and keep only its best highlights. Favorites and clips in collections are kept.</p>
+      <p class=hint>−1 follows the setting above. 0 skips the mode. 1–20 enables it with a per-match limit. Favorites and clips in collections are kept.</p>
       <div class=row><label for=limit_premier>Premier clips per match<small id=limit_premier_summary></small></label>
         <input id=limit_premier type=number min=-1 max=20 step=1 value=-1></div>
       <div class=row><label for=limit_competitive>Competitive clips per match<small id=limit_competitive_summary></small></label>
@@ -2246,14 +2569,15 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
       <div class=row><label for=highlight_after>Seconds after each kill</label>
         <input id=highlight_after type=number min=.5 max=10 step=.25 value=1></div>
     </div>
-    <div class=row><label for=debounce>Streak gap in seconds<small>Applies to modes without round highlights, such as Deathmatch when enabled.</small></label><input id=debounce type=number min=1 max=30 step=.1 value=7></div>
-    <div class=row><label for=minkills>Minimum kills</label><input id=minkills type=number min=1 max=10 value=1></div>
+    <div class=row><label for=debounce>Time between kills<small>Start a new clip after this many seconds without a kill. Used in modes without rounds, like Deathmatch.</small></label><input id=debounce type=number min=1 max=30 step=.1 value=7></div>
+    <div class=row><label for=minkills>Minimum kills<small>Required kills for each saved highlight. Set to 2 to skip solo kills.</small></label><input id=minkills type=number min=1 max=10 value=1></div>
     <div class=row><label for=polish_en>Add clip intro and fades<small id=effectsHint></small></label><input type=checkbox id=polish_en checked></div>
   </section>
   <section class=step id=sharing data-settings-panel hidden>
     <h2>Sharing destinations</h2>
+    <p class=hint>Connection details are saved in RoundLatch settings on this PC.</p>
     <p class=hint id=sharingSummary role=status></p>
-    <div class=row><label for=automatic_share>Send automatic highlights<small>Turn off to send clips only when you choose Share. Match highlights kept by a per-mode limit are always shared manually.</small></label>
+    <div class=row id=automaticShareRow hidden><label for=automatic_share>Send new highlights automatically<small>Highlights saved under a per-mode limit are shared manually.</small></label>
       <input id=automatic_share type=checkbox checked>
     </div>
       <details><summary>Telegram <span class=library-count id=tg_summary></span></summary>
@@ -2273,7 +2597,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </section>
   </div>
   </div>
-  <div class=settings-actions>
+  <div class=settings-actions id=settingsActions>
     <span class=statusline id=saveOut role=status>Loading settings…</span>
     <div class=foot><button class=ghost id=retrySettings type=button hidden>Retry loading</button>
       <button class=ghost id=discardBtn hidden>Discard changes</button>
@@ -2290,8 +2614,10 @@ $('.skip-content').onclick = event => {
   $('#settingsTitle').focus();
 };
 let savedSettings, firstRun = false, settingsBusy = false;
-const panels = [...document.querySelectorAll('[data-settings-panel]')];
+let allowSettingsLeave = false;
 const links = [...document.querySelectorAll('.settings-nav a')];
+// Keep search results in the same order as the visible Settings navigation.
+const panels = links.map(link => document.querySelector(link.hash + '[data-settings-panel]'));
 const settingAliases = {
   replay_hotkey:'hotkey key bind keyboard', clips_dir:'path location save folder videos',
   audio_source:'sound volume', rec_preset:'resolution bitrate fps', rec_performance:'performance lag',
@@ -2300,7 +2626,8 @@ const settingAliases = {
   rec_window:'windowed game only', rec_compact:'file size compression smaller',
   rec_backend:'OBS built in capture', cs2_cfg_dir:'Steam install game folder',
   connectBtn:'GSI game state integration', refreshBudget:'disk space usage refresh',
-  reconnectClips:'missing videos moved folder relink', previewBtn:'sample playback sound'
+  reconnectClips:'missing videos moved folder relink', previewBtn:'sample playback sound',
+  captureBtn:'test screen capture', checkReplay:'test shortcut audio hotkey'
 };
 const finder = $('#findSetting');
 const results = $('#settingResults');
@@ -2320,6 +2647,15 @@ function openSetting(panel, target) {
   } else if (target.closest('#audioControls[hidden]')) {
     toast('Choose an audio source to enable the live meter and preview.');
     target = $('#audio_source');
+  } else if (['checkReplay', 'captureBtn', 'previewBtn'].includes(target.id) && target.disabled) {
+    if (!$('#ffmpegNotice').hidden) {
+      toast('Recording tests need FFmpeg. Check the status above before trying again.');
+      target = $('#ffmpegNotice');
+    } else {
+      toast('This recording test is already running. Check its status below.');
+      target = $('#testOut');
+    }
+    target.tabIndex = -1;
   } else if (target.id === 'rec_gate' && target.disabled) {
     toast('Window capture already pauses when CS2 loses focus.');
     target = $('#rec_window');
@@ -2351,7 +2687,7 @@ function renderSettingResults() {
     const section = panel.querySelector('h2').textContent;
     for (const label of panel.querySelectorAll('label[for], summary, #captureBtn, #previewBtn, #checkReplay, #connectBtn, #refreshBudget, #reconnectClips')) {
       const target = label.control || label;
-      if (target.hidden) continue;
+      if (target.hidden || target.closest('#automaticShareRow[hidden]')) continue;
       const title = label.firstChild.textContent.trim();
       const options = target.tagName === 'SELECT' ? target.textContent : '';
       const group = label.closest('details')?.querySelector('summary')?.textContent;
@@ -2413,25 +2749,53 @@ function showSettingsSection(section) {
   }
   refreshAudio();
 }
-window.addEventListener('hashchange', () => showSettingsSection(location.hash.slice(1)));
+window.addEventListener('hashchange', () => {
+  const section = location.hash.slice(1);
+  showSettingsSection(section);
+  if (section !== 'reconnect') window.scrollTo(0, 0);
+});
 function message(id, text, type = '') {
   const el = $(id);
   el.textContent = text;
   el.className = 'statusline ' + type;
 }
 let detectionRequest = 0;
+let detectedCfgDir = '', detectedGsiInstalled = false;
+function updateConnectButton() {
+  const clean = path => path.trim().replace(/[\\/]+$/, '').toLowerCase();
+  const selected = clean($('#cs2_cfg_dir').value);
+  const detected = clean(detectedCfgDir);
+  const currentInstall = !selected || !detected || selected === detected;
+  $('#connectBtn').hidden = (detectedGsiInstalled && currentInstall) ||
+    (firstRun && Boolean(detectedCfgDir) && currentInstall);
+}
 async function detect() {
   const request = ++detectionRequest;
   message('#detectOut', 'Checking your Steam libraries…');
   const d = await api('/api/detect');
   if (request !== detectionRequest) return;
-  if (d.error) { message('#detectOut', d.error, 'err'); return; }
+  if (d.error) {
+    message('#detectOut', d.error, 'err');
+    message('#ffmpegNotice', 'Could not confirm FFmpeg availability. Retry the scan before testing.', 'err');
+    return;
+  }
+  detectedCfgDir = d.cs2_cfg_dir || '';
+  detectedGsiInstalled = Boolean(d.gsi_installed);
   $('#cs2_cfg_dir').placeholder = d.cs2_cfg_dir || '…\\csgo\\cfg';
   if (d.obs_replay_dir && !$('#obs_replay_dir').value) $('#obs_replay_dir').placeholder = d.obs_replay_dir;
-  $('#ffmpegNotice').hidden = Boolean(d.ffmpeg);
+  const canRunTests = Boolean(d.ffmpeg);
+  $('#ffmpegNotice').hidden = canRunTests;
+  if (!canRunTests) message('#ffmpegNotice', 'FFmpeg is missing. Install RoundLatch with the Windows installer to use recording tests.', 'err');
+  for (const id of ['checkReplay', 'captureBtn', 'previewBtn']) $('#' + id).disabled = !canRunTests;
+  updateConnectButton();
   const game = d.gsi_installed ? 'CS2 integration is installed.' : d.cs2_cfg_dir
-    ? 'CS2 found. Select Connect CS2 to install the integration.'
+    ? (firstRun ? 'CS2 found. Finish setup to connect it automatically.' : 'CS2 found. Select Connect CS2.')
     : 'CS2 folder not found. Open the custom installation section to enter the path.';
+  $('#connectionHint').textContent = d.gsi_installed
+    ? 'Launch CS2 to start sending game updates to RoundLatch.'
+    : !d.cs2_cfg_dir
+    ? 'Choose a custom CS2 cfg folder to set up the connection.'
+    : firstRun ? 'Finish setup to install the CS2 connection.' : 'Connect CS2 to install the game update file.';
   message('#detectOut', game, d.gsi_installed ? 'ok' : '');
 }
 async function loadExisting() {
@@ -2439,7 +2803,7 @@ async function loadExisting() {
   if (c.error || typeof c.first_run !== 'boolean' || !c.recording) {
     message('#saveOut', c.error || 'Could not load settings.', 'err');
     $('#retrySettings').hidden = Boolean(savedSettings);
-    return;
+    return false;
   }
   $('#retrySettings').hidden = true;
   const r = c.recording || {}, o = c.obs || {}, e = c.engine || {}, u = c.uploads || {};
@@ -2456,6 +2820,9 @@ async function loadExisting() {
   $('#rec_window').checked = r.window_only === true;
   $('#rec_compact').checked = Boolean(r.compact_video);
   $('#clips_dir').value = (c.storage || {}).clips_dir || '';
+  if (c.default_clips_dir) {
+    $('#defaultClipsFolder').textContent = 'Default if blank: ' + c.default_clips_dir;
+  }
   $('#clipBudget').value = c.storage?.budget_gib ?? 0;
   $('#replay_hotkey').value = (c.hotkeys || {}).replay || '';
   $('#rec_clip').value = r.clip_seconds ?? 30;
@@ -2487,6 +2854,7 @@ async function loadExisting() {
   renderSettings();
   showSettingsSection(location.hash.slice(1));
   refreshShortcutStatus();
+  return true;
 }
 function readSettings() {
   const backend = $('#rec_backend').value;
@@ -2530,6 +2898,9 @@ function hasChanges() {
 }
 function renderSettings(status, type) {
   const obs = $('#rec_backend').value === 'obs';
+  $('#clearHotkey').hidden = !$('#replay_hotkey').value;
+  updateConnectButton();
+  $('#obsClipsFolder').hidden = !obs || Boolean($('#clips_dir').value.trim());
   const gpuOnly = $('#rec_preset').value === 'gpu_only';
   const light = $('#rec_preset').value === 'light';
   const prioritize = ($('#rec_performance').checked || gpuOnly || light) && !obs;
@@ -2550,15 +2921,21 @@ function renderSettings(status, type) {
   $('#qualityHint').textContent = light ? 'Caps capture at 540p and 24 FPS and skips highlight effects.' :
     gpuOnly ? 'Uses native resolution and requires direct GPU capture.' :
     prioritize ? 'Direct GPU capture uses desktop resolution and runs at up to 30 FPS.' : '';
-  $('#testHelp').textContent = obs ? 'Start Replay Buffer in OBS, then use Save replay in the library. A sample clip checks playback.' :
-    windowOnly ? 'Focus CS2 and press your replay shortcut to test window capture.' :
-    'Check five seconds of screen video outside a match. To check speaker audio, use Save replay while CS2 is open and playing sound.';
+  const replayHelp = obs ? 'Start Replay Buffer in OBS before testing a CS2 replay.' :
+    'Check your replay shortcut, video, and game audio.';
+  $('#testHelp').textContent = firstRun ? 'Finish setup to test a CS2 replay. You can play a sample now.' :
+    replayHelp + ' The sample checks playback only.';
+  $('#checkReplay').hidden = firstRun;
   $('#polish_en').disabled = prioritize;
-  $('#effectsHint').textContent = prioritize ? 'Paused while Prioritize game FPS is on.' : '';
+  $('#effectsHint').textContent = prioritize ? 'Turn off Prioritize game FPS to enable intros and fades.' : '';
   const highlightMode = $('#highlight_modes').value;
+  const modeOverrides = [];
   for (const mode of ['premier', 'competitive', 'deathmatch']) {
     const limit = $('#limit_' + mode).valueAsNumber;
     const excluded = mode === 'deathmatch' && highlightMode !== 'all';
+    if (Number.isInteger(limit) && limit >= 0 && limit <= 20) {
+      modeOverrides.push(mode[0].toUpperCase() + mode.slice(1) + (limit ? ' (' + limit + '/match)' : ' (off)'));
+    }
     const summary = highlightMode === 'off' ? 'Automatic highlights are off.' :
       !Number.isInteger(limit) || limit < -1 || limit > 20 ? 'Enter a whole number from −1 to 20.' :
       limit === 0 || (limit === -1 && excluded) ? 'Skipped.' :
@@ -2567,6 +2944,9 @@ function renderSettings(status, type) {
     const text = $('#limit_' + mode + '_summary');
     if (text.textContent !== summary) text.textContent = summary;
   }
+  const limitsHint = $('#modeLimitsHint');
+  limitsHint.hidden = highlightMode === 'off' || !modeOverrides.length;
+  limitsHint.textContent = limitsHint.hidden ? '' : 'Custom limits: ' + modeOverrides.join(', ');
   const highlightWindow = $('#highlight_window').value;
   $('#highlightCustom').hidden = highlightWindow !== 'custom';
   const padding = {standard:'2 seconds before and 1 after.', competitive:'1 second before and 0.75 after.', custom:''};
@@ -2584,19 +2964,22 @@ function renderSettings(status, type) {
     if (status.textContent !== summary) status.textContent = summary;
   }
   const sharing = $('#sharingSummary');
-  const sharingText = !enabledTargets ? 'Clips stay on this PC until you choose to share them.' :
-    readyTargets < enabledTargets ? 'Some enabled destinations still need details.' :
-    $('#automatic_share').checked ? 'New highlights can be sent to your enabled destinations.' :
-    'Clips are sent only when you choose to share them.';
+  $('#automaticShareRow').hidden = !enabledTargets;
+  const sharingText = !enabledTargets ? 'Clips stay on this PC. Enable a destination to send clips from RoundLatch.' :
+    !readyTargets ? 'Add the missing details to start sharing.' :
+    [$('#automatic_share').checked ? 'New highlights can be sent automatically.' :
+      'Clips are sent only when you choose Share.', readyTargets < enabledTargets ?
+      'Some destinations still need details.' : ''].filter(Boolean).join(' ');
   if (sharing.textContent !== sharingText) sharing.textContent = sharingText;
   if (!savedSettings) return;
   const dirty = hasChanges();
+  $('#settingsActions').hidden = !firstRun && !dirty && status === undefined;
   $('#finishBtn').disabled = settingsBusy || (!firstRun && !dirty);
   $('#discardBtn').hidden = !dirty;
   $('#discardBtn').disabled = settingsBusy;
   if (status !== undefined) message('#saveOut', status, type);
   else if (dirty) message('#saveOut', 'Unsaved changes');
-  else message('#saveOut', firstRun ? 'Ready to finish setup' : 'Settings are up to date');
+  else message('#saveOut', firstRun ? 'Ready to finish setup' : '');
 }
 function showInvalidSetting(input, detail) {
   const section = input.closest('[data-settings-panel]').id;
@@ -2681,8 +3064,12 @@ $('#clearHotkey').onclick = () => {
   message('#hotkeyStatus', '');
   renderSettings();
 };
+const clipFolderPickers = [['#browseClips', '#clips_dir'], ['#browseOldClipFolder', '#oldClipFolder'],
+  ['#browseNewClipFolder', '#newClipFolder']];
 function enableFolderPicker() {
-  $('#browseClips').hidden = !window.pywebview?.api?.choose_clips_folder;
+  for (const [button] of clipFolderPickers) {
+    $(button).hidden = !window.pywebview?.api?.choose_clips_folder;
+  }
   $('#chooseBackupOutput').hidden = $('#chooseBackupInput').hidden = !window.pywebview?.api?.choose_library_backup;
 }
 let audioPreviewUrl, audioTimer, settingsBackgrounded = false, audioRequestPending = false;
@@ -2765,18 +3152,32 @@ async function refreshClipBudget() {
     message('#budgetUsage', data.error || 'Could not check storage usage.', 'err');
     return;
   }
-  const gib = bytes => (bytes / (1024 ** 3)).toLocaleString([], {maximumFractionDigits:2});
-  const budget = data.budget_bytes ? ' of ' + gib(data.budget_bytes) + ' GiB' : ' · no limit set';
-  message('#budgetUsage', gib(data.used_bytes) + ' GiB used' + budget);
+  const formatBytes = bytes => {
+    const [scale, unit] = bytes >= 1024 ** 3 ? [1024 ** 3, 'GiB'] :
+      bytes >= 1024 ** 2 ? [1024 ** 2, 'MiB'] : bytes >= 1024 ? [1024, 'KiB'] : [1, 'B'];
+    return (bytes / scale).toLocaleString([], {maximumFractionDigits:2}) + ' ' + unit;
+  };
+  const budget = data.budget_bytes ? ' of ' + formatBytes(data.budget_bytes) : ' · no limit set';
+  const full = data.budget_bytes > 0 && data.used_bytes >= data.budget_bytes;
+  const usage = formatBytes(data.used_bytes) + ' used' + budget;
+  message('#budgetUsage', full ? usage + '. Clip storage is full. Free up space or raise the limit to save new clips.' : usage,
+    full ? 'err' : '');
 }
 $('#refreshBudget').onclick = refreshClipBudget;
-$('#reconnectClips').onclick = () => busy($('#reconnectClips'), 'Checking…', async () => {
-  const result = await api('/api/clip-storage/relink',
-    jsonPost({old:$('#oldClipFolder').value.trim(), new:$('#newClipFolder').value.trim()}));
-  $('#reconnectStatus').textContent = result.error ||
-    (result.count ? 'Reconnected ' + result.count + (result.count === 1 ? ' clip.' : ' clips.') : 'No matching clips found.');
-  if (result.ok) refreshClipBudget();
-});
+$('#reconnectForm').onsubmit = event => {
+  event.preventDefault();
+  return busy($('#reconnectClips'), 'Checking…', async () => {
+    $('#returnAfterReconnect').hidden = true;
+    message('#reconnectStatus', '');
+    const result = await api('/api/clip-storage/relink',
+      jsonPost({old:$('#oldClipFolder').value.trim(), new:$('#newClipFolder').value.trim()}));
+    message('#reconnectStatus', result.error ||
+      (result.count ? 'Reconnected ' + result.count + (result.count === 1 ? ' clip.' : ' clips.') : 'No matching clips found.'),
+      result.error ? 'err' : result.count ? 'ok' : '');
+    $('#returnAfterReconnect').hidden = !result.count || firstRun;
+    if (result.ok) refreshClipBudget();
+  });
+};
 for (const [id, create] of [['chooseBackupOutput', true], ['chooseBackupInput', false]]) {
   $('#' + id).onclick = () => busy($('#' + id), '', async () => {
     const path = await window.pywebview.api.choose_library_backup(create);
@@ -2785,40 +3186,66 @@ for (const [id, create] of [['chooseBackupOutput', true], ['chooseBackupInput', 
 }
 for (const [id, action] of [['createBackup', 'create'], ['restoreBackup', 'restore']]) {
   $('#' + id).onclick = () => busy($('#' + id), action === 'create' ? 'Backing up…' : 'Restoring…', async () => {
-    $('#backupStatus').textContent = action === 'create' ? 'Writing the ZIP backup…' : 'Reading the ZIP backup…';
-    const result = await api('/api/library-backup',
-      jsonPost({action, path:$('#backupPath').value.trim(), videos:$('#backupVideos').checked,
-        folder:$('#restoreFolder').value.trim()}), 900000);
-    if (result.error) { $('#backupStatus').textContent = result.error; return; }
+    const other = $(action === 'create' ? '#restoreBackup' : '#createBackup');
+    other.disabled = true;
+    message('#backupStatus', action === 'create' ? 'Writing the ZIP backup…' : 'Reading the ZIP backup…');
+    let result;
+    try {
+      result = await api('/api/library-backup',
+        jsonPost({action, path:$('#backupPath').value.trim(), videos:$('#backupVideos').checked,
+          folder:$('#restoreFolder').value.trim()}), 900000);
+    } finally {
+      other.disabled = false;
+    }
+    if (!result.ok) { message('#backupStatus', result.error || 'Could not complete the backup action.', 'err'); return; }
     const count = result.clips + (result.clips === 1 ? ' clip' : ' clips');
-    $('#backupStatus').textContent = (action === 'create' ? 'Backed up ' : 'Restored ') + count +
+    message('#backupStatus', (action === 'create' ? 'Backed up ' : 'Restored ') + count +
       ' · ' + result.videos + (result.videos === 1 ? ' video' : ' videos') +
-      (result.missing ? ' · ' + result.missing + ' missing videos' : '');
+      (result.missing ? ' · ' + result.missing + (result.missing === 1 ? ' missing video' : ' missing videos') : ''), 'ok');
     if (action === 'restore') refreshClipBudget();
   });
 }
 window.addEventListener('pywebviewready', enableFolderPicker);
 enableFolderPicker();
-$('#browseClips').onclick = () => runSettings($('#browseClips'), 'Choosing…', async () => {
-  const chosen = await window.pywebview.api.choose_clips_folder();
-  if (chosen) {
-    $('#clips_dir').value = chosen;
-    renderSettings();
-  }
-});
-$('#retrySettings').onclick = () => runSettings($('#retrySettings'), 'Loading…', loadExisting);
-$('#discardBtn').onclick = () => runSettings($('#discardBtn'), 'Restoring…', loadExisting);
-const returnTab = new URLSearchParams(location.search).get('from');
-if (['matches', 'collections', 'favorites', 'logs'].includes(returnTab)) {
-  $('#backToLibrary').href = '/#' + returnTab;
+for (const [button, input] of clipFolderPickers) {
+  $(button).onclick = () => runSettings($(button), 'Choosing…', async () => {
+    const chosen = await window.pywebview.api.choose_clips_folder();
+    if (chosen) {
+      $(input).value = chosen;
+      $(input).dispatchEvent(new Event('input', {bubbles:true}));
+    }
+  });
 }
-for (const link of [$('#backToLibrary'), $('#reviewDeleted')]) {
+$('#retrySettings').onclick = () => runSettings($('#retrySettings'), 'Loading…', loadExisting);
+$('#discardBtn').onclick = () => runSettings($('#discardBtn'), 'Restoring…', async () => {
+  if (!await loadExisting()) return;
+  renderSettings('Changes discarded.', 'ok');
+  const heading = document.querySelector('[data-settings-panel]:not([hidden]) h2');
+  if (heading) { heading.tabIndex = -1; heading.focus(); }
+});
+const returnTab = new URLSearchParams(location.search).get('from');
+const returnTitles = {matches:'Matches', collections:'Collections', favorites:'Favorites', logs:'Activity'};
+if (Object.hasOwn(returnTitles, returnTab)) {
+  $('#backToLibrary').href = '/#' + returnTab;
+  $('#backToLibrary').textContent = 'Back to ' + returnTitles[returnTab];
+}
+$('#returnAfterReconnect').href = $('#backToLibrary').href;
+$('#returnAfterReconnect').textContent = $('#backToLibrary').textContent.replace(/^Back/, 'Return');
+for (const link of [$('#backToLibrary'), $('#reviewDeleted'), $('#returnAfterReconnect')]) {
   link.onclick = event => {
-    if ((hasChanges() || settingsBusy) && !confirm('Leave settings? Any unsaved changes will be lost.')) event.preventDefault();
+    if (!(hasChanges() || settingsBusy)) return;
+    if (!confirm('Leave settings? Any unsaved changes will be lost.')) event.preventDefault();
+    else allowSettingsLeave = true;
   };
 }
+window.addEventListener('beforeunload', event => {
+  if (allowSettingsLeave || !(hasChanges() || settingsBusy)) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 $('#scanBtn').onclick = () => runSettings($('#scanBtn'), 'Scanning…', detect);
 $('#connectBtn').onclick = () => runSettings($('#connectBtn'), 'Connecting…', async () => {
+  message('#gsiOut', '');
   const path = $('#cs2_cfg_dir').value.trim();
   const r = await api('/api/install-gsi', jsonPost({cs2_cfg_dir: path}));
   if (!r.ok) { message('#gsiOut', r.error || 'Could not install the CS2 integration.', 'err'); return; }
@@ -2826,7 +3253,7 @@ $('#connectBtn').onclick = () => runSettings($('#connectBtn'), 'Connecting…', 
     savedSettings.engine.cs2_cfg_dir = path;
     renderSettings();
   }
-  message('#gsiOut', r.restart_required ? 'Integration installed. Restart CS2 if it was open.' : 'The integration is already installed.', 'ok');
+  message('#gsiOut', r.restart_required ? 'Restart CS2 if it was open.' : '', 'ok');
   await detect();
 });
 function testClip(button, capture) {
@@ -2931,7 +3358,7 @@ async function busy(button, label, action) {
 """
 
 _EXIT_DIALOG = r"""
-<div class=modal id=exitDialog role=dialog aria-modal=true aria-labelledby=exitTitle><div class=dialog>
+<dialog class="dialog exit-dialog" id=exitDialog aria-labelledby=exitTitle>
   <h3 id=exitTitle>Close RoundLatch?</h3>
   <p>Run RoundLatch in the background to keep saving highlights while you play.</p>
   <div class=dialog-actions>
@@ -2939,7 +3366,7 @@ _EXIT_DIALOG = r"""
     <button class=ghost id=quitBtn>Quit</button>
     <button class=ghost id=exitCancel>Cancel</button>
   </div>
-</div></div>
+</dialog>
 <script>
 {
   const dialog = document.querySelector('#exitDialog');
@@ -2948,24 +3375,20 @@ _EXIT_DIALOG = r"""
   const quit = document.querySelector('#quitBtn');
   let previous;
   function closeChoice() {
-    dialog.classList.remove('show');
-    previous?.focus();
+    if (dialog.open) dialog.close();
   }
+  dialog.addEventListener('close', () => {
+    if (previous?.isConnected) previous.focus();
+  });
   window.__exitChoice = (trayAvailable = true) => {
     previous = document.activeElement;
     background.hidden = !trayAvailable;
-    dialog.classList.add('show');
+    dialog.showModal();
     (trayAvailable ? background : cancel).focus();
     return true;
   };
-  dialog.onclick = e => { if (e.target === dialog) closeChoice(); };
+  dialog.addEventListener('click', e => { if (e.target === dialog) closeChoice(); });
   cancel.onclick = closeChoice;
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && dialog.classList.contains('show')) {
-      e.stopImmediatePropagation();
-      closeChoice();
-    }
-  });
   background.onclick = () => {
     closeChoice();
     window.__roundLatchVisible?.(false);

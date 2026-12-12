@@ -1,4 +1,9 @@
+import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 
 def _gsi(kills):
@@ -23,6 +28,183 @@ def test_setup_page_renders(app_client):
     client, *_ = app_client
     r = client.get("/setup")
     assert r.status_code == 200 and b"rec_preset" in r.data
+
+
+def test_settings_navigation_follows_a_clear_setup_order(app_client):
+    client, *_ = app_client
+    html = client.get("/setup").get_data(as_text=True)
+    nav = html.split('<nav class=settings-nav', 1)[1].split('</nav>', 1)[0]
+    sections = re.findall(r'href="#([a-z-]+)">([^<]+)</a>', nav)
+    assert sections == [
+        ("connection", "Connect CS2"),
+        ("recording", "Recording"),
+        ("highlights", "Highlights"),
+        ("storage", "Storage"),
+        ("sharing", "Sharing"),
+        ("capture-test", "Test recording"),
+    ]
+    panels = re.findall(r'<section class=step id=([a-z-]+) data-settings-panel hidden>', html)
+    assert set(panels) == {section for section, _ in sections}
+    section_html = {
+        section: html.split(f'<section class=step id={section} ', 1)[1].split('</section>', 1)[0]
+        for section in panels
+    }
+    section_controls = {
+        "connection": "connectBtn",
+        "recording": "replay_hotkey",
+        "highlights": "highlight_modes",
+        "storage": "clips_dir",
+        "sharing": "tg_en",
+        "capture-test": "previewBtn",
+    }
+    for section, control in section_controls.items():
+        assert f'<h2>' in section_html[section]
+        assert f'id={control}' in section_html[section]
+    assert "links.map(link => document.querySelector(link.hash + '[data-settings-panel]'))" in html
+    assert "$('#clearHotkey').hidden = !$('#replay_hotkey').value" in html
+    assert "Set to 2 to skip solo kills." in html
+    assert "Time between kills" in html
+    assert "Start a new clip after this many seconds without a kill." in html
+    assert "Find clips after moving folders" in html
+    assert "Choose the old folder and the folder where the videos are now." in html
+    assert "relinks clips when their filenames and subfolders match." in html
+    assert ".row input[type=checkbox]:checked:disabled" in html
+    assert "(detectedGsiInstalled && currentInstall)" in html
+    assert "(firstRun && Boolean(detectedCfgDir) && currentInstall)" in html
+    assert "Launch CS2 to start sending game updates to RoundLatch." in html
+    assert "Connect CS2 to install the game update file." in html
+    assert "Choose a custom CS2 cfg folder to set up the connection." in html
+    assert "$('#backToLibrary').textContent = 'Back to ' + returnTitles[returnTab]" in html
+    assert "$('#returnAfterReconnect').textContent = $('#backToLibrary').textContent.replace(/^Back/, 'Return')" in html
+    assert "@media(max-width:720px)" in html and ".settings-section-picker{display:block}" in html
+    assert 'video id=testVideo controls playsinline aria-label="Test recording playback" hidden' in html
+    assert 'id=checkReplay disabled' in html
+    assert 'id=captureBtn disabled' in html
+    assert 'id=previewBtn disabled' in html
+    assert "const canRunTests = Boolean(d.ffmpeg);" in html
+    assert "['checkReplay', 'captureBtn', 'previewBtn'].includes(target.id) && target.disabled" in html
+    assert "if (!$('#ffmpegNotice').hidden)" in html
+    assert "Recording tests need FFmpeg. Check the status above before trying again." in html
+    assert "target = $('#ffmpegNotice');" in html
+    assert "This recording test is already running. Check its status below." in html
+    assert "target = $('#testOut');" in html
+    assert "$('#' + id).disabled = !canRunTests" in html
+
+
+def test_install_site_matches_first_run_connection_flow():
+    html = (Path(__file__).resolve().parents[1] / "site" / "index.html").read_text(encoding="utf-8")
+    assert "RoundLatch connects CS2 during first-time setup." in html
+    assert "Settings → Connect CS2" in html
+    assert "CS2 connection</strong>" not in html
+    assert "Make a test clip" in html and "check the picture and sound" in html
+    assert 'aria-label="RoundLatch library preview"' in html
+    assert all(section in html for section in ("Clip library", "Matches", "Collections", "Favorites", "Activity", "Settings"))
+    assert "2 sample clips" in html
+    assert "3 clips · 24 MB" not in html
+    assert "Replay controls appear when capture is ready." in html
+    assert "library-preview.png" not in html
+
+
+def test_dashboard_tabs_have_clip_and_activity_views(app_client):
+    client, cfg, *_ = app_client
+    cfg.set("first_run", False)
+    html = client.get("/").get_data(as_text=True)
+    nav = html.split('<nav id=mainNav', 1)[1].split('</nav>', 1)[0]
+    tabs = re.findall(r'data-tab=([a-z]+)', nav)
+    assert tabs == ["clips", "matches", "collections", "favorites", "logs"]
+    assert 'section data-panel=clips' in html and 'section data-panel=logs' in html
+    assert 'video id=player controls playsinline aria-label="Clip playback"' in html
+    assert '<dialog class=video-dialog id=modal aria-labelledby=playerTitle>' in html
+    assert "'<button data-share aria-label=\"Share ' + title + '\">Share</button>'" in html
+    assert "c.missing ? 'Unavailable for export: ' + title + ' is missing'" in html
+    assert "(c.missing ? 'Video missing' : 'Select for export')" in html
+    assert "share?.setAttribute('aria-label', 'Share ' + title.dataset.title)" in html
+    assert "shareTargetNames = (s.enabled_targets || []).filter(name => name !== 'gallery')" in html
+    assert "telegram:'Telegram', discord:'Discord', youtube:'YouTube'" in html
+    assert "'Send to ' + destinationNames.join(', ')" in html
+    assert "renderShareTargets();" in html
+    assert "batchPick.disabled" in html and "Unavailable for export: ' + title.dataset.title + ' is missing'" in html
+    assert "const libraryPage = activePage === 'clips'" in html
+    assert "$('#captureArea').hidden = !libraryPage" in html
+    assert "$('#capturePanel').hidden = !captureNeedsAttention" in html
+    normalized_html = re.sub(r"\s+", " ", html)
+    assert "s.gsi_connected ? ['Capture idle', 'Review Recording settings to start the replay buffer.']" in normalized_html
+    assert "['Waiting for CS2', 'Launch CS2 to start saving highlights.']" in normalized_html
+    assert "chooser.value = names.includes(current) ? current : (names[0] || '')" in html
+    assert "chooser.options.length ? 'No clips in this collection yet' : 'No collections yet'" in html
+    assert "Add clips to this collection from your clip library." in html
+    assert "Edit collections to create your first collection." in html
+    assert "Select results for export" in html and "Select collection for export" in html
+    assert '<p id=batchStatus role=status aria-live=polite hidden></p>' in html
+    assert "working:'being prepared', queued:'waiting for a break in CS2', error:'failed'" in html
+    assert "progress.length ? 'After-match exports: ' + progress.join(', ') + '.' : ''" in html
+    assert "$('#batchStatus').textContent = '';" in html
+    assert "$('#batchStatus').hidden = true;" in html
+    assert "How RoundLatch is doing" in html and "health-releases" in html
+    assert 'id=downloadCount>Not checked</strong>' in html
+    assert '<input type=checkbox id=healthEnabled>' in html
+    assert "Reports contain only counts and timings and stay local until you copy and share them." in html
+    assert ".logbox[data-empty=true]" in html
+    assert "thumb-placeholder" in html and "fallbackPreview" in html
+    assert "No matches yet" in html
+    assert "const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');" in html
+    assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
+    assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html
+    assert "label ? ' · ' + escape(label) : ''" in html
+    assert '<h3 id=collectionTitle>Organize clip</h3>' in html
+    assert "Choose where this clip belongs, or add a new collection." in html
+    assert "@media(max-width:720px)" in html and ".desktop[data-rail=expanded] .rail nav{display:flex;flex-wrap:wrap}" in html
+    assert ".desktop[data-rail=compact]{display:block}" in html
+    assert ".desktop[data-rail=compact] .rail{position:static;height:auto;flex-direction:row" in html
+    assert ".desktop[data-rail=compact] .rail nav{display:flex;flex:0 0 auto" in html
+    assert "@media(max-width:380px)" in html
+    assert ".desktop[data-rail=compact] .rail .rail-item{flex-basis:32px;width:32px" in html
+    assert "matchMedia('(min-width: 721px) and (max-width: 820px)')" in html
+
+
+def test_dashboard_inline_javascript_parses(app_client, tmp_path):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is optional outside UI validation environments")
+    client, cfg, *_ = app_client
+    cfg.set("first_run", False)
+    for page, route in (("dashboard", "/"), ("settings", "/setup")):
+        html = client.get(route).get_data(as_text=True)
+        scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+        assert scripts
+        for index, script in enumerate(scripts):
+            path = tmp_path / f"{page}-{index}.js"
+            path.write_text(script, encoding="utf-8")
+            checked = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
+            assert checked.returncode == 0, f"{page} script {index}: {checked.stderr}"
+
+
+def test_close_choice_is_a_native_modal_dialog(app_client):
+    client, cfg, *_ = app_client
+    cfg.set("first_run", False)
+    dashboard = client.get("/").get_data(as_text=True)
+    settings = client.get("/setup").get_data(as_text=True)
+    for html in (dashboard, settings):
+        assert '<dialog class="dialog exit-dialog" id=exitDialog aria-labelledby=exitTitle>' in html
+        assert "dialog.showModal();" in html
+        assert "if (dialog.open) dialog.close();" in html
+        assert "aria-modal=true" not in html
+
+
+def test_settings_explain_local_sharing_and_low_impact_preset(app_client):
+    client, cfg, *_ = app_client
+    cfg.set("first_run", False)
+    setup = client.get("/setup").get_data(as_text=True)
+    dashboard = client.get("/").get_data(as_text=True)
+    assert "window.addEventListener('beforeunload', event =>" in setup
+    assert "event.returnValue = '';" in setup
+    assert "if (allowSettingsLeave || !(hasChanges() || settingsBusy)) return;" in setup
+    assert "renderSettings('Changes discarded.', 'ok');" in setup
+    assert "document.querySelector('[data-settings-panel]:not([hidden]) h2')" in setup
+    assert "Connection details are saved in RoundLatch settings on this PC." in setup
+    assert "Clips stay on this PC. Enable a destination to send clips from RoundLatch." in setup
+    assert "choose the Low impact preset in Advanced capture settings." in dashboard
+    assert "Turn off Prioritize game FPS to enable intros and fades." in setup
 
 
 def test_api_requires_same_origin_and_dashboard_session(app_client):
@@ -485,3 +667,12 @@ def test_deleted_storage_total_counts_each_file_once(app_client, data_dir):
     result = client.get("/api/deleted-clips").get_json()
     assert len(result["clips"]) == 3
     assert result["total_bytes"] == 6
+    assert result["reclaimable_bytes"] == 6
+    assert {clip["id"]: clip["shared_file"] for clip in result["clips"]} == {
+        "first": True, "second": True, "missing": False,
+    }
+
+    catalog.add(Clip(id="active", path=str(video), created=4))
+    result = client.get("/api/deleted-clips").get_json()
+    assert result["total_bytes"] == 6
+    assert result["reclaimable_bytes"] == 0

@@ -15,6 +15,7 @@ import secrets
 import tempfile
 import threading
 import time
+from collections import Counter
 from functools import lru_cache
 from hashlib import sha256
 from io import BytesIO
@@ -266,12 +267,18 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
     def api_deleted_clips():
         clips = []
         sizes = {}
-        for clip in catalog.list(deleted=True):
+        deleted = catalog.list(deleted=True)
+        active_paths = {Path(clip.path) for clip in catalog.list()}
+        deleted_counts = Counter(Path(clip.path) for clip in deleted)
+        for clip in deleted:
+            path = Path(clip.path)
             data = _clip_json(clip)
+            data["shared_file"] = path in active_paths or deleted_counts[path] > 1
             clips.append(data)
             if data["size_bytes"] is not None:
-                sizes[Path(clip.path)] = data["size_bytes"]
-        return jsonify(clips=clips, total_bytes=sum(sizes.values()))
+                sizes[path] = data["size_bytes"]
+        reclaimable = sum(size for path, size in sizes.items() if path not in active_paths)
+        return jsonify(clips=clips, total_bytes=sum(sizes.values()), reclaimable_bytes=reclaimable)
 
     @app.post("/api/deleted-clips/<clip_id>")
     def api_change_deleted_clip(clip_id: str):
@@ -594,7 +601,7 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
     # ───────── setup wizard API ─────────
     @app.get("/api/config")
     def api_get_config():
-        return jsonify(cfg.as_dict())
+        return jsonify({**cfg.as_dict(), "default_clips_dir": str(paths.data_root() / "clips")})
 
     @app.post("/api/config")
     def api_set_config():
