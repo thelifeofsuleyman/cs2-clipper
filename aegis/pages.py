@@ -1002,7 +1002,17 @@ function bindCard(card) {
     favorite.classList.toggle('on', r.favorite);
     favorite.setAttribute('aria-pressed', r.favorite);
     favorite.textContent = r.favorite ? 'Favorited' : 'Favorite';
-    if (activePage === 'favorites') renderClips();
+    if (activePage === 'favorites') {
+      const restoreFocus = card.contains(document.activeElement);
+      const index = [...$('#clipGrid').children].indexOf(card);
+      renderClips();
+      if (restoreFocus && index !== -1) {
+        const grid = $('#clipGrid');
+        const next = grid.children[Math.min(index, grid.children.length - 1)];
+        (next?.querySelector('.card-more summary') || grid.querySelector('.empty button'))?.focus();
+      }
+      if (!r.favorite) toast('Removed from Favorites.');
+    }
   });
   const share = card.querySelector('[data-share]');
   share.onclick = () => openShare(id);
