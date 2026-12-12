@@ -1282,7 +1282,11 @@ async function loadDeletedClips() {
   }
   const list = $('#deletedList');
   list.replaceChildren();
-  status.textContent = result.clips.length ? '' : 'No deleted clips.';
+  const count = result.clips.length;
+  const bytes = result.clips.reduce((total, clip) => total + (clip.size_bytes || 0), 0);
+  status.textContent = count
+    ? count + (count === 1 ? ' deleted clip' : ' deleted clips') + (bytes ? ' · ' + fileSize(bytes) + ' on disk' : '')
+    : 'No deleted clips.';
   for (const clip of result.clips) {
     const item = document.createElement('li');
     const title = document.createElement('p');
