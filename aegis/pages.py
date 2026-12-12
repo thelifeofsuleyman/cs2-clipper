@@ -2246,14 +2246,23 @@ function renderSettings(status, type) {
   else if (dirty) message('#saveOut', 'Unsaved changes');
   else message('#saveOut', firstRun ? 'Ready to finish setup' : 'Settings are up to date');
 }
+function showInvalidSetting(input, detail) {
+  const section = input.closest('[data-settings-panel]').id;
+  history.replaceState(null, '', '#' + section);
+  showSettingsSection(section);
+  for (let details = input.closest('details'); details; details = details.parentElement.closest('details')) {
+    details.open = true;
+  }
+  input.focus();
+  message('#saveOut', detail, 'err');
+  return false;
+}
 async function save() {
   const snapshot = readSettings();
   const obs = snapshot.recording.backend === 'obs';
-  if (!$('#clipBudget').checkValidity() || !Number.isInteger(snapshot.storage.budget_gib)) {
-    showSettingsSection('storage');
-    $('#clipBudget').focus();
-    message('#saveOut', 'Enter a whole-number storage budget between 0 and 4096 GiB.', 'err');
-    return false;
+  const budget = $('#clipBudget');
+  if (!budget.checkValidity() || !Number.isInteger(snapshot.storage.budget_gib)) {
+    return showInvalidSetting(budget, 'Enter a whole-number storage budget between 0 and 4096 GiB.');
   }
   const required = [obs ? '#obs_port' : '#rec_clip', '#debounce', '#minkills',
     '#limit_premier', '#limit_competitive', '#limit_deathmatch'];
@@ -2261,14 +2270,8 @@ async function save() {
   for (const field of required) {
     const input = $(field);
     if (!input.value || !input.checkValidity()) {
-      const section = input.closest('[data-settings-panel]').id;
-      history.replaceState(null, '', '#' + section);
-      showSettingsSection(section);
-      const details = input.closest('details');
-      if (details) details.open = true;
-      input.focus();
-      message('#saveOut', 'Check ' + input.labels[0].childNodes[0].textContent.trim().toLowerCase() + ' (' + input.min + '–' + input.max + ').', 'err');
-      return false;
+      const label = input.labels[0].childNodes[0].textContent.trim().toLowerCase();
+      return showInvalidSetting(input, 'Check ' + label + ' (' + input.min + '–' + input.max + ').');
     }
   }
   const patch = {};
