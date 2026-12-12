@@ -71,3 +71,25 @@ def test_round_copy_preserves_video_and_audio_and_rejects_mixed_inputs(tmp_path)
         return [line.split(",")[-1] for line in result.stdout.splitlines() if not line.startswith("#")]
 
     assert frame_hashes(output) == frame_hashes(first) + frame_hashes(second)
+
+
+def test_share_encode_accepts_odd_source_dimensions(tmp_path):
+    bundled = Path(__file__).resolve().parents[1] / "packaging" / "vendor" / "ffmpeg.exe"
+    ffmpeg = shutil.which("ffmpeg") or (str(bundled) if bundled.is_file() else None)
+    if not ffmpeg:
+        pytest.skip("FFmpeg is not installed")
+
+    source = tmp_path / "odd.mp4"
+    output = tmp_path / "share.mp4"
+    subprocess.run(
+        [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=161x91:duration=1",
+         "-pix_fmt", "yuv444p", "-c:v", "libx264", str(source)],
+        check=True, timeout=15, capture_output=True,
+    )
+    assert media.reencode_to_fit(ffmpeg, source, output, 1_000_000)
+    result = subprocess.run(
+        [ffmpeg, "-v", "error", "-i", str(output), "-frames:v", "1",
+         "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"],
+        check=True, timeout=15, capture_output=True,
+    )
+    assert len(result.stdout) == 162 * 92 * 3 // 2

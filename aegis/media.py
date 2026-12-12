@@ -324,6 +324,9 @@ def reencode_to_fit(ffmpeg: str | None, video: Path, out: Path, max_bytes: int, 
             # Preserve aspect ratio and never upscale a small source.
             cmd += ["-vf", "scale=w='min(iw,1280)':h='min(ih,720)':"
                     "force_original_aspect_ratio=decrease:force_divisible_by=2"]
+        else:
+            # yuv420p needs even dimensions. Pad odd-sized inputs without rescaling.
+            cmd += ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"]
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
                 "-threads", "2", "-b:v", f"{video_kbps}k", "-maxrate", f"{video_kbps}k",
                 "-bufsize", f"{video_kbps * 2}k", "-c:a", "aac", "-b:a", "128k", "-ac", "2",
