@@ -814,13 +814,17 @@ function showClipRefreshError(error) {
 $('#retryClipRefresh').onclick = () => busy($('#retryClipRefresh'), 'Retrying…', () => loadClips(true));
 $('#retryClips').onclick = () => busy($('#retryClips'), 'Retrying…', () => loadClips(true));
 
+function normalizeClipSearch(text) {
+  return text.toLowerCase().normalize('NFD').replace(/(\\p{Script=Latin})\\p{M}+/gu, '$1')
+    .replace(/[_-]+/g, ' ').trim();
+}
 const clipSearchText = new WeakMap();
 function matchesClipSearch(clip, terms) {
   let text = clipSearchText.get(clip);
   if (text === undefined) {
     const round = clip.round ? 'round ' + clip.round : '';
-    text = [clip.title, clip.map, clip.match_mode, round, clip.kills + 'K',
-      ...(Array.isArray(clip.tags) ? clip.tags : []), ...(clip.collections || [])].join(' ').toLowerCase();
+    text = normalizeClipSearch([clip.title, clip.map, clip.match_mode, round, clip.kills + 'K',
+      ...(Array.isArray(clip.tags) ? clip.tags : []), ...(clip.collections || [])].join(' '));
     clipSearchText.set(clip, text);
   }
   return terms.every(term => text.includes(term));
@@ -830,7 +834,7 @@ let clipSearchTimer;
 function renderClips() {
   clearTimeout(clipSearchTimer);
   if (!libraryRevision) return;
-  const query = $('#clipSearch').value.trim().toLowerCase();
+  const query = normalizeClipSearch($('#clipSearch').value);
   const terms = query ? query.split(/\\s+/) : [];
   const filter = $('#clipFilter').value;
   const favorites = activePage === 'favorites';
