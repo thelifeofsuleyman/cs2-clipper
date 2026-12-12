@@ -84,7 +84,7 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
 .empty .sub{font-size:12.5px;color:var(--faint);max-width:380px}
 .logbox{background:#07090d;border:1px solid var(--line);border-radius:var(--r2);padding:16px 18px;
   font-family:'Cascadia Mono',Consolas,monospace;font-size:12.5px;line-height:1.7;color:#b8c0cc;
-  height:62vh;overflow:auto;white-space:pre-wrap}
+  height:clamp(150px,52vh,540px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .modal{position:fixed;inset:0;background:rgba(5,7,10,.85);backdrop-filter:blur(6px);display:none;
   align-items:center;justify-content:center;z-index:50;padding:30px}
 .modal.show{display:flex}
@@ -366,7 +366,12 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <a class=settings-link href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml" target=_blank rel=noopener>Report a recording issue</a>
     </div>
     <p class=library-count id=footStatus></p>
-    <div class=logbox id=logBox>Loading…</div>
+    <div class=bar>
+      <h2>Recorder log</h2>
+      <button class=ghost id=latestLog disabled>Jump to latest</button>
+    </div>
+    <p id=logStatus class=library-count role=status hidden></p>
+    <div class=logbox id=logBox role=region aria-label="Recorder log" tabindex=0>Loading…</div>
   </section>
 </main>
 </div>
@@ -1302,6 +1307,21 @@ $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
   await loadClips();
 });
 let logsRequestPending = false;
+const logBox = $('#logBox');
+const logStatus = $('#logStatus');
+const latestLog = $('#latestLog');
+function atLatestLog() {
+  return logBox.scrollHeight - logBox.clientHeight - logBox.scrollTop <= 8;
+}
+function updateLogPosition() {
+  latestLog.disabled = atLatestLog();
+}
+latestLog.onclick = () => {
+  logBox.scrollTop = logBox.scrollHeight;
+  logBox.focus({preventScroll:true});
+  updateLogPosition();
+};
+logBox.onscroll = updateLogPosition;
 async function loadLogs() {
   if (logsRequestPending) return;
   logsRequestPending = true;
@@ -1311,13 +1331,21 @@ async function loadLogs() {
   } finally {
     logsRequestPending = false;
   }
-  const box = $('#logBox');
-  const next = r.error || (r.lines || []).join('\\n') || 'No activity yet.';
-  if (box.textContent === next) return;
-  const follow = box.scrollHeight - box.clientHeight - box.scrollTop <= 8;
-  const position = box.scrollTop;
-  box.textContent = next;
-  box.scrollTop = follow ? box.scrollHeight : position;
+  const error = r.error || (!Array.isArray(r.lines) ? 'Could not refresh the recorder log.' : '');
+  if (logStatus.textContent !== error) logStatus.textContent = error;
+  logStatus.hidden = !error;
+  if (error) {
+    if (logBox.textContent === 'Loading…') logBox.textContent = 'Recorder log unavailable.';
+    return;
+  }
+  const next = r.lines.join('\\n') || 'No activity yet.';
+  if (logBox.textContent !== next) {
+    const follow = atLatestLog();
+    const position = logBox.scrollTop;
+    logBox.textContent = next;
+    logBox.scrollTop = follow ? logBox.scrollHeight : position;
+  }
+  updateLogPosition();
 }
 let healthCounts = {};
 let healthRequest = 0;
