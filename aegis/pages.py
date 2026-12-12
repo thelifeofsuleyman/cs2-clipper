@@ -495,7 +495,7 @@ const PLAY=`<div class=play><div class=pbtn>${ic('play')}</div></div>`;
 let library = [], activePage = 'clips', clipRequest = 0;
 let libraryRevision = '';
 let clipsById = new Map();
-let collectionNames;
+let collectionNames, roundMergeSources;
 const cardPageSize = 48;
 let visibleCards = cardPageSize;
 let lastView = '';
@@ -753,6 +753,7 @@ async function loadClips(force = false) {
   libraryRevision = r.revision;
   library = r.clips;
   collectionNames = undefined;
+  roundMergeSources = undefined;
   clipsById = new Map(library.map(clip => [clip.id, clip]));
   for (const id of selectedForExport) {
     const clip = clipsById.get(id);
@@ -905,13 +906,16 @@ function renderMatches(grid, clips, more, viewChanged) {
   const previous = new Map(viewChanged ? [] :
     $$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
   const groups = new Map();
-  const mergeSources = new Map();
-  for (const clip of library) {
-    if (!clip.match_id || !clip.round || !canMergeClip(clip)) continue;
-    const key = JSON.stringify([clip.match_id, clip.round]);
-    if (!mergeSources.has(key)) mergeSources.set(key, []);
-    mergeSources.get(key).push(clip.id);
+  if (!roundMergeSources) {
+    roundMergeSources = new Map();
+    for (const clip of library) {
+      if (!clip.match_id || !clip.round || !canMergeClip(clip)) continue;
+      const key = JSON.stringify([clip.match_id, clip.round]);
+      if (!roundMergeSources.has(key)) roundMergeSources.set(key, []);
+      roundMergeSources.get(key).push(clip.id);
+    }
   }
+  const mergeSources = roundMergeSources;
   for (const clip of clips) {
     if (!groups.has(clip.match_id)) groups.set(clip.match_id, []);
     groups.get(clip.match_id).push(clip);
@@ -1068,6 +1072,7 @@ function bindCard(card) {
       }
       const clip = clipsById.get(id);
       if (clip) {
+        if ((clip.title === 'Manual replay') !== (r.title === 'Manual replay')) roundMergeSources = undefined;
         clip.title = r.title;
         clipSearchText.delete(clip);
       }
