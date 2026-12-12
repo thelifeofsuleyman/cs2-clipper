@@ -602,9 +602,20 @@ async function loadStatus() {
   } finally {
     statusRequestPending = false;
   }
+  if (s.error || !s.recorder) {
+    captureNeedsAttention = true;
+    updateCaptureVisibility();
+    const detail = s.error || 'Could not read capture status.';
+    $('#captureTitle').textContent = 'RoundLatch disconnected';
+    if ($('#captureDetail').textContent !== detail) $('#captureDetail').textContent = detail;
+    $('#capturePanel').dataset.ready = false;
+    $('#connectionLink').hidden = true;
+    $('#saveReplay').disabled = true;
+    return;
+  }
   shareTargets = (s.enabled_targets || []).some(name => name !== 'gallery');
   $('#sendClip').hidden = Boolean(shareWindow) || !shareTargets;
-  const rec = s.recorder || {};
+  const rec = s.recorder;
   $('#cpuCaptureWarning').hidden = !rec.cpu_encoding;
   const audioWarning = rec.audio_warning || '';
   if ($('#audioWarningText').textContent !== audioWarning) $('#audioWarningText').textContent = audioWarning;
@@ -620,10 +631,10 @@ async function loadStatus() {
       rec.obs_connected === false ? ['Waiting for OBS', 'Open OBS and check its WebSocket server, port, and password.'] :
       ['OBS Replay Buffer is off', 'Start the Replay Buffer in OBS to save replays.']
   };
-  captureNeedsAttention = Boolean(s.error) || !s.capturing || !s.gsi_connected;
+  captureNeedsAttention = !s.capturing || !s.gsi_connected;
   updateCaptureVisibility();
   const retained = s.replay_available && !s.capturing;
-  const status = s.error ? ['RoundLatch disconnected', s.error] : retained
+  const status = retained
     ? ['Last replay available', 'Save your last replay before the buffer expires in ' + rec.replay_expires_in + 's.' +
         (rec.state === 'paused_window' ? ' Focus CS2 to resume capture.' : '')]
     : s.capturing
