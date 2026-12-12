@@ -821,7 +821,8 @@ function renderClips() {
   renderBatchSelection();
   const sort = $('#clipSort').value;
   const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
-  if (view !== lastView) visibleCards = cardPageSize;
+  const viewChanged = view !== lastView;
+  if (viewChanged) visibleCards = cardPageSize;
   lastView = view;
   if (!matches && sort === 'kills') clips.sort((a, b) => b.kills - a.kills);
   if (!matches && sort === 'oldest') clips.reverse();
@@ -868,7 +869,7 @@ function renderClips() {
     return;
   }
   if (matches) {
-    renderMatches(g, clips, more);
+    renderMatches(g, clips, more, viewChanged);
     return;
   }
   g.innerHTML = clips.slice(0, visibleCards).map(clipCard).join('');
@@ -896,8 +897,9 @@ function bindRoundMerge(button, clipIds) {
   });
 }
 
-function renderMatches(grid, clips, more) {
-  const previous = new Map($$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
+function renderMatches(grid, clips, more, viewChanged) {
+  const previous = new Map(viewChanged ? [] :
+    $$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
   const groups = new Map();
   const mergeSources = new Map();
   for (const clip of library) {
