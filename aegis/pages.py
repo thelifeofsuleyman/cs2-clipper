@@ -1220,7 +1220,9 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
     return;
   }
   const generation = collectionGeneration;
-  const result = await api(clipApi(collectionClip), jsonPost({collections:[...collections]}));
+  const id = collectionClip;
+  const page = activePage;
+  const result = await api(clipApi(id), jsonPost({collections:[...collections]}));
   const sameDialog = dialog.open && generation === collectionGeneration;
   if (result.error || !Array.isArray(result.collections)) {
     const error = result.error || 'Could not update collections.';
@@ -1231,6 +1233,11 @@ $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', asy
   if (sameDialog) dialog.close();
   toast('Collections updated.');
   await loadClips(true);
+  if (sameDialog && !dialog.open && generation === collectionGeneration && activePage === page &&
+      document.activeElement === document.body) {
+    const card = $('#clipGrid').querySelector('.card[data-id="' + CSS.escape(id) + '"] .card-more summary');
+    (card || $('.rail button[data-tab=' + page + ']'))?.focus({preventScroll:true});
+  }
 });
 $('#collectionFilter').onchange = event => {
   try { sessionStorage.setItem('roundlatchCollection', event.target.value); } catch {}
