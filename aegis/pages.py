@@ -1279,7 +1279,7 @@ async function loadBatchJobs(force = false) {
     const summary = ready + ' of ' + job.items.length + ' ready' + (failed ? ' · ' + failed + ' failed' : '');
     const zip = job.items.length > 1 && ready === job.items.length ?
       '<a class=settings-link download data-batch-zip href="/exports/' + id + '/zip">Download batch ZIP</a><span data-zip-wait>Batch ZIP available during a break in CS2.</span>' : '';
-    return '<div class=batch-job id="export-' + id + '" tabindex="-1" aria-label="Export batch"><div><strong>' + summary + '</strong>' +
+    return '<div class=batch-job id="export-' + id + '" tabindex="-1" role="group" aria-label="Export batch"><div><strong>' + summary + '</strong>' +
       '<span class=library-count> · ' + job.max_mb + ' MB limit</span><ul>' + rows + '</ul>' + zip +
       '</div><button data-remove-batch="' + id + '"' +
       (job.items.some(item => item.state === 'working') ? ' disabled' : '') + '>Remove batch</button></div>';
@@ -1289,7 +1289,11 @@ async function loadBatchJobs(force = false) {
       control.getClientRects().length && !control.disabled &&
       (focused.matches('a[href]') ? control.href === focused.href :
         control.dataset.removeBatch === focused.dataset.removeBatch));
-    (replacement || $('.rail button[data-tab=' + activePage + ']'))?.focus({preventScroll:true});
+    const previousBatch = focused.closest('.batch-job');
+    const batch = previousBatch && document.getElementById(previousBatch.id);
+    const target = replacement || (batch?.getClientRects().length ? batch : null) ||
+      $('.rail button[data-tab=' + activePage + ']');
+    target?.focus({preventScroll:true});
   }
   for (const link of panel.querySelectorAll('[data-export-clip]')) {
     link.onclick = async event => {
