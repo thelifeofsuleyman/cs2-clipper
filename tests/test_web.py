@@ -63,6 +63,9 @@ def test_custom_folder_and_download_original(app_client, data_dir, monkeypatch):
     monkeypatch.setattr(engine.recorder, "save", save)
     result = client.post("/api/replay").get_json()
     assert result["ok"]
+    assert result["clip"]["id"] == result["clip_id"]
+    assert result["clip"]["title"] == "Manual replay"
+    assert result["clip"]["size_bytes"] == len(b"new video")
     old = client.get("/clip/old/download")
     assert old.headers["Content-Disposition"].startswith("attachment;")
     assert old.data == b"old video"

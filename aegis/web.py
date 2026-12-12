@@ -684,7 +684,15 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
 
     @app.post("/api/replay")
     def api_save_replay():
-        return run_media_job(lambda: jsonify(engine.save_replay()))
+        def save():
+            result = engine.save_replay()
+            if result["ok"]:
+                clip = catalog.get(result["clip_id"])
+                if clip:
+                    result["clip"] = _clip_json(clip)
+            return jsonify(result)
+
+        return run_media_job(save)
 
     @app.post("/api/finish-setup")
     def api_finish_setup():

@@ -446,7 +446,7 @@ const selectedForExport = new Set();
 let batchRevision = '';
 let pendingBatchRequests = 0;
 let batchRequest = 0;
-let playerTrigger, playerClipId, playerGeneration = 0, previewEnd;
+let playerTrigger, playerClipId, playerClip, playerGeneration = 0, previewEnd;
 let shareId, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
 let collectionClip;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
@@ -601,10 +601,10 @@ $('#saveReplay').onclick = () => busy($('#saveReplay'), 'Saving replay…', asyn
   const r = await api('/api/replay', {method:'POST'}, 75000);
   if (!r.ok) toast(r.error || r.detail || 'Could not save the replay.');
   else {
-    await loadClips(true);
+    loadClips(true);
     openTab('clips');
     toast(r.warning || 'Replay saved to your library.');
-    playVideo(r.clip_id);
+    playVideo(r.clip_id, r.clip);
   }
 }).finally(loadStatus);
 
@@ -1107,8 +1107,7 @@ $('#clipFilter').onchange = renderClips;
 $('#clipSort').onchange = renderClips;
 $('#closeShare').onclick = () => $('#shareDialog').close();
 $('#downloadClip').onclick = () => $('#shareDialog').close();
-function openShare(id, selection) {
-  const clip = library.find(c => c.id === id);
+function openShare(id, selection, clip = library.find(c => c.id === id)) {
   if (!clip) return;
   shareId = id;
   shareWindow = selection;
@@ -1300,12 +1299,12 @@ const playerDialog = $('#modal');
 const startSlider = $('#trimStart');
 const endSlider = $('#trimEnd');
 
-function playVideo(id) {
+function playVideo(id, clip = library.find(item => item.id === id)) {
   if (!playerDialog.open) playerTrigger = document.activeElement;
   playerClipId = id;
   playerGeneration++;
   previewEnd = undefined;
-  const clip = library.find(item => item.id === id);
+  playerClip = clip;
   $('#playerTitle').textContent = clip?.title || 'Clip';
   $('#playerAudioNotice').hidden = clip?.has_audio !== false;
   $('#playerError').hidden = true;
@@ -1369,7 +1368,7 @@ function updateTrimWindow() {
   const trimmed = start !== 0 || end !== Number(endSlider.max);
   save.disabled = !trimmed || save.getAttribute('aria-busy') === 'true';
   $('#shareTrim').disabled = !trimmed;
-  const clip = library.find(clip => clip.id === playerClipId);
+  const clip = playerClip;
   $('#trimEstimate').textContent = trimmed && clip?.size_bytes ?
     'Estimated at original bitrate · ' + fileSize(estimatedSelectionBytes(clip, {start, end}, player.duration)) : '';
   $('#trimWindow').style.left = (start / player.duration * 100) + '%';
@@ -1377,7 +1376,7 @@ function updateTrimWindow() {
 }
 player.onloadedmetadata = () => {
   if (!Number.isFinite(player.duration) || player.duration < 0.25) return;
-  const clip = library.find(c => c.id === playerClipId);
+  const clip = playerClip;
   const markers = Array.isArray(clip?.kill_markers) ?
     clip.kill_markers.filter(m => m && Number.isFinite(m.time) && m.time >= 0 && m.time < player.duration) : [];
   const track = $('#killTrack');
@@ -1443,7 +1442,7 @@ $('#shareTrim').onclick = () => {
   const selection = {start:startSlider.valueAsNumber, end:endSlider.valueAsNumber, duration:player.duration};
   const id = playerClipId;
   playerDialog.close();
-  openShare(id, selection);
+  openShare(id, selection, playerClip);
 };
 $('#saveTrim').onclick = () => busy($('#saveTrim'), 'Saving copy…', async () => {
   const generation = playerGeneration;
