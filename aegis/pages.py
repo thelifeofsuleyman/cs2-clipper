@@ -1808,7 +1808,10 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     </div>
     <div class=row><label for=clipBudget>Clip storage budget (GiB)<small>Use 0 for no limit. Includes Recently deleted clips. Existing clips stay in place when the budget is full.</small></label>
       <input id=clipBudget type=number min=0 max=4096 step=1 value=0></div>
-    <p class=hint id=budgetUsage></p>
+    <div class=foot>
+      <span class=statusline id=budgetUsage role=status>Storage usage has not been checked.</span>
+      <button class=ghost id=refreshBudget type=button>Refresh usage</button>
+    </div>
     <details>
       <summary>Back up or restore the library</summary>
       <p class=hint>Save titles, favorites, tags, and collections to a ZIP. Include videos if you want to move them to another PC.</p>
@@ -2304,12 +2307,23 @@ $('#previewAudio').onclick = () => busy($('#previewAudio'), 'Recording three sec
     $('#audioPreviewStatus').textContent = 'Could not record an audio preview.';
   }
 });
+let budgetRequest = 0;
 async function refreshClipBudget() {
+  const request = ++budgetRequest;
+  $('#refreshBudget').disabled = true;
+  message('#budgetUsage', 'Checking storage usage…');
   const data = await api('/api/clip-storage');
+  if (request !== budgetRequest) return;
+  $('#refreshBudget').disabled = false;
+  if (data.error || !Number.isFinite(data.used_bytes) || !Number.isFinite(data.budget_bytes)) {
+    message('#budgetUsage', data.error || 'Could not check storage usage.', 'err');
+    return;
+  }
   const gib = bytes => (bytes / (1024 ** 3)).toLocaleString([], {maximumFractionDigits:2});
-  $('#budgetUsage').textContent = data.error || (gib(data.used_bytes) + ' GiB used' +
-    (data.budget_bytes ? ' of ' + gib(data.budget_bytes) + ' GiB.' : '.'));
+  const budget = data.budget_bytes ? ' of ' + gib(data.budget_bytes) + ' GiB' : ' · no limit set';
+  message('#budgetUsage', gib(data.used_bytes) + ' GiB used' + budget);
 }
+$('#refreshBudget').onclick = refreshClipBudget;
 $('#reconnectClips').onclick = () => busy($('#reconnectClips'), 'Checking…', async () => {
   const result = await api('/api/clip-storage/relink',
     jsonPost({old:$('#oldClipFolder').value.trim(), new:$('#newClipFolder').value.trim()}));
