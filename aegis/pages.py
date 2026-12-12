@@ -1558,6 +1558,9 @@ $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async 
     link.download = name + (original ? extension : '-share.mp4');
     link.textContent = original ? 'Download original' : 'Download smaller copy';
     link.hidden = false;
+    $('#queueCopy').hidden = true;
+    $('#prepareCopy').hidden = true;
+    link.focus();
     $('#shareStatus').textContent = original ? 'Original already fits · ' + fileSize(video.size) :
       'Copy ready · ' + fileSize(video.size);
   } catch (error) {
