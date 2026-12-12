@@ -2042,7 +2042,11 @@ const settingAliases = {
   replay_hotkey:'hotkey key bind keyboard', clips_dir:'path location save folder videos',
   audio_source:'sound volume', rec_preset:'resolution bitrate fps', rec_performance:'performance lag',
   highlight_modes:'autoclip automatic disable ranked', highlight_window:'trim padding duration',
-  rec_clip:'duration seconds', clipBudget:'disk space limit'
+  rec_clip:'duration seconds', clipBudget:'disk space limit quota',
+  rec_window:'windowed game only', rec_compact:'file size compression smaller',
+  rec_backend:'OBS built in capture', cs2_cfg_dir:'Steam install game folder',
+  connectBtn:'GSI game state integration', refreshBudget:'disk space usage refresh',
+  reconnectClips:'missing videos moved folder relink', previewBtn:'sample playback sound'
 };
 const finder = $('#findSetting');
 const results = $('#settingResults');
@@ -2079,16 +2083,17 @@ finder.oninput = () => {
   results.replaceChildren();
   const query = finder.value.trim().toLowerCase();
   if (!query) return;
-  const terms = query.split(/\s+/);
+  const terms = query.split(/[\s_-]+/).filter(Boolean);
+  if (!terms.length) return;
   for (const panel of panels) {
     const section = panel.querySelector('h2').textContent;
-    for (const label of panel.querySelectorAll('label[for], summary, #captureBtn, #previewBtn, #checkReplay, #connectBtn')) {
+    for (const label of panel.querySelectorAll('label[for], summary, #captureBtn, #previewBtn, #checkReplay, #connectBtn, #refreshBudget, #reconnectClips')) {
       const target = label.control || label;
       if (target.hidden) continue;
       const title = label.firstChild.textContent.trim();
       const options = target.tagName === 'SELECT' ? target.textContent : '';
       const group = label.closest('details')?.querySelector('summary')?.textContent;
-      const text = [section, group, label.textContent, options, settingAliases[target.id]].join(' ').toLowerCase();
+      const text = [section, group, label.textContent, options, settingAliases[target.id]].join(' ').toLowerCase().replace(/[_-]+/g, ' ');
       if (!terms.every(term => text.includes(term))) continue;
       const button = document.createElement('button');
       button.textContent = section + ' · ' + title;
