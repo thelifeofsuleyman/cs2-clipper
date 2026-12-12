@@ -167,6 +167,39 @@ def test_live_replay_mux_respects_game_fps_setting(cfg, tmp_path, monkeypatch, p
     assert "-c:a" in commands[0]
 
 
+def test_manual_save_uses_request_time_even_with_one_segment(cfg, tmp_path, monkeypatch):
+    rec = recorder.BuiltinRecorder(cfg)
+    rec._stage = "ready"
+    rec._proc = SimpleNamespace(poll=lambda: None)
+    now = [20.0]
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: now[0], time=lambda: now[0]))
+    monkeypatch.setattr(recorder.media, "resolve_ffmpeg", lambda _: "ffmpeg")
+    first = rec._bdir / "seg_000.ts"
+    second = rec._bdir / "seg_001.ts"
+    first.write_bytes(b"requested segment")
+    entries = [(first, 20_000_000_000)]
+    monkeypatch.setattr(rec, "_segment_entries", lambda: entries.copy())
+
+    def next_write(delay):
+        assert delay == 0.1
+        now[0] += delay
+        second.write_bytes(b"next segment")
+        entries.append((second, 20_100_000_000))
+        return False
+
+    def remux(cmd, **kwargs):
+        listing = Path(cmd[cmd.index("-i") + 1])
+        assert (listing.parent / "clip_000.ts").read_bytes() == b"requested segment"
+        Path(cmd[-1]).write_bytes(b"replay")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(rec._stop, "wait", next_write)
+    monkeypatch.setattr(recorder.media, "_run", remux)
+    output = tmp_path / "replay.mp4"
+    assert rec.save(30, output) == output
+    assert rec.last_saved_spans == ((18.0, 20.0),)
+
+
 def test_completed_buffer_can_be_saved_after_game_closes(cfg, tmp_path, monkeypatch):
     rec = recorder.BuiltinRecorder(cfg)
     rec._stage = "ready"

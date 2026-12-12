@@ -726,6 +726,7 @@ class BuiltinRecorder(Recorder):
     # -- save --
     def save(self, seconds: float, out_path: Path,
              ranges: list[tuple[float, float]] | None = None) -> Path | None:
+        requested_at = time.monotonic()
         self._save_error = ""
         self.last_saved_spans = ()
         ffmpeg = media.resolve_ffmpeg(self.cfg.get("ffmpeg_path", ""))
@@ -743,23 +744,23 @@ class BuiltinRecorder(Recorder):
 
         seg_time = max(1, int(self.cfg.get("recording.segment_time", 2)))
         bdir = self._bdir
-        # Debounce has already allowed post-roll. Wait for the current segment
-        # only while the buffer is warming up.
-        if live and len(list(bdir.glob("seg_*.ts"))) < 2:
-            self._stop.wait(min(seg_time, 2))
         offset = time.time() - time.monotonic()
         if live and ranges is None and self._stage == "ready":
-            requested_at = time.monotonic()
-            # Finish the segment containing the shortcut press before copying it.
+            # Two writes at or after the request mean its segment has closed.
             deadline = requested_at + seg_time + 0.35
+            threshold = (requested_at + offset - 0.15) * 1e9
             while time.monotonic() < deadline:
-                writes = sorted(ns / 1e9 - offset for _, ns in self._segment_entries())
-                if len(writes) > 1 and writes[-2] >= requested_at - 0.15:
+                if sum(ns >= threshold for _, ns in self._segment_entries()) >= 2:
                     break
                 if self._stop.wait(0.1):
                     return None
                 if proc.poll() is not None:
                     break
+        elif live and len(self._segment_entries()) < 2:
+            # Automatic highlights already waited for post-roll. Only give a
+            # newly started recorder time to write its first segments.
+            if self._stop.wait(min(seg_time, 2)):
+                return None
 
         try:
             out_path.parent.mkdir(parents=True, exist_ok=True)
