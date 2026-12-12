@@ -1296,7 +1296,10 @@ async function loadDeletedClips() {
         busy(button, '', async () => {
           const response = await changeDeletedClip(clip.id, action);
           if (response.error) { $('#deletedStatus').textContent = response.error; return; }
-          if (clip.id === lastDeleted) $('#undoDeleteBar').hidden = true;
+          if (clip.id === lastDeleted) {
+            lastDeleted = undefined;
+            $('#undoDeleteBar').hidden = true;
+          }
           item.remove();
           await Promise.all([loadDeletedClips(), loadClips(true)]);
         });
@@ -1314,9 +1317,14 @@ $('#openDeleted').onclick = () => {
 $('#retryDeleted').onclick = loadDeletedClips;
 $('#closeDeleted').onclick = () => $('#deletedDialog').close();
 $('#undoDelete').onclick = () => busy($('#undoDelete'), '', async () => {
-  const response = await changeDeletedClip(lastDeleted, 'restore');
+  const id = lastDeleted;
+  if (!id) return;
+  const response = await changeDeletedClip(id, 'restore');
   if (response.error) { toast(response.error); return; }
-  $('#undoDeleteBar').hidden = true;
+  if (lastDeleted === id) {
+    lastDeleted = undefined;
+    $('#undoDeleteBar').hidden = true;
+  }
   await loadClips(true);
   toast('Clip restored.');
 });
