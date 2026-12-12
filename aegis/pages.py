@@ -526,7 +526,7 @@ let pendingBatchRequests = 0;
 let batchRequest = 0;
 let playerTrigger, playerTriggerClip, playerClipId, playerClip, playerGeneration = 0, previewEnd;
 let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false;
-let collectionClip, collectionGeneration = 0;
+let collectionClip, initialCollections, collectionGeneration = 0;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -1184,6 +1184,7 @@ function openCollections(id) {
   const clip = clipsById.get(id);
   if (!clip) return;
   collectionClip = id;
+  initialCollections = new Set(clip.collections);
   collectionGeneration++;
   $('#collectionClipTitle').textContent = clip.title || 'Untitled';
   $('#newCollection').value = '';
@@ -1196,7 +1197,7 @@ function openCollections(id) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.value = name;
-    box.checked = clip.collections?.includes(name) || false;
+    box.checked = initialCollections.has(name);
     label.append(box, name);
     choices.append(label);
   }
@@ -1210,12 +1211,16 @@ $('#newCollection').onkeydown = event => {
   $('#saveCollection').click();
 };
 $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', async () => {
-  const collections = $$('#collectionChoices input:checked').map(box => box.value);
+  const collections = new Set($$('#collectionChoices input:checked').map(box => box.value));
   const name = $('#newCollection').value.trim();
-  if (name) collections.push(allCollections().find(existing => existing.toLowerCase() === name.toLowerCase()) || name);
-  const generation = collectionGeneration;
-  const result = await api(clipApi(collectionClip), jsonPost({collections}));
+  if (name) collections.add(allCollections().find(existing => existing.toLowerCase() === name.toLowerCase()) || name);
   const dialog = $('#collectionDialog');
+  if (collections.size === initialCollections.size && [...collections].every(name => initialCollections.has(name))) {
+    dialog.close();
+    return;
+  }
+  const generation = collectionGeneration;
+  const result = await api(clipApi(collectionClip), jsonPost({collections:[...collections]}));
   const sameDialog = dialog.open && generation === collectionGeneration;
   if (result.error || !Array.isArray(result.collections)) {
     const error = result.error || 'Could not update collections.';
