@@ -2716,9 +2716,18 @@ $('#checkReplay').onclick = () => runSettings($('#checkReplay'), 'Starting…', 
     return;
   }
   if (!(await save())) return;
+  if (hasChanges()) {
+    message('#testOut', 'Settings changed while saving. Start the replay check again to use the latest changes.', 'err');
+    return;
+  }
   const result = await api('/api/verify-replay', jsonPost({action:'start'}));
-  if (result.ok) location.assign('/');
-  else message('#testOut', result.error || 'Could not start the replay check.', 'err');
+  if (!result.ok) {
+    message('#testOut', result.error || 'Could not start the replay check.', 'err');
+  } else if (hasChanges()) {
+    message('#testOut', 'Replay check is ready. Save any edits you want to keep, then return to the library.', 'ok');
+  } else {
+    location.assign('/');
+  }
 });
 $('#previewBtn').onclick = () => testClip($('#previewBtn'), false);
 $('#testVideo').onerror = () => message('#testOut', 'The test was saved but video playback failed.', 'err');
