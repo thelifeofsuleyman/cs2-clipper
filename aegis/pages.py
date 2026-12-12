@@ -872,18 +872,24 @@ function renderMatches(grid, clips, more) {
         if (!rounds.has(round)) rounds.set(round, []);
         rounds.get(round).push(clip);
       }
-      for (const [round, entries] of [...rounds].sort((a, b) => a[0] - b[0])) {
-        const count = mergeSources.get(JSON.stringify([group.dataset.match, round]))?.length || 0;
+      const sections = [...rounds].sort((a, b) => a[0] - b[0]).map(([round, entries]) => {
+        const sources = mergeSources.get(JSON.stringify([group.dataset.match, round])) || [];
+        const count = sources.length;
         let merge = '';
         if (count > %MAX_EXPORT_CLIPS%) {
           merge = '<span class=sub>Round has ' + count + ' clips. Merge supports up to %MAX_EXPORT_CLIPS%.</span>';
         } else if (count >= 2) {
-          merge = '<button data-merge-round="' + round + '">Merge round clips (' + count + ')</button>';
+          const visible = entries.filter(canMergeClip).length;
+          const hidden = count - visible;
+          merge = '<button data-merge-round="' + round + '">Merge ' + count + ' clips</button>';
+          if (hidden > 0) merge += '<span class=sub> Includes ' + hidden +
+            (hidden === 1 ? ' clip outside this search.' : ' clips outside this search.') + '</span>';
         }
-        group.insertAdjacentHTML('beforeend', '<section class=match-round><h3>' +
+        return '<section class=match-round><h3>' +
           (round ? 'Round ' + round : 'Round unavailable') + '</h3>' + merge +
-          '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>');
-      }
+          '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
+      });
+      group.insertAdjacentHTML('beforeend', sections.join(''));
       for (const card of group.querySelectorAll('.card')) bindCard(card);
       for (const button of group.querySelectorAll('[data-merge-round]')) {
         const key = JSON.stringify([group.dataset.match, Number(button.dataset.mergeRound)]);
