@@ -1837,6 +1837,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   <section class=step id=capture-test data-settings-panel hidden>
     <h2>Test recording</h2>
     <p class=hint id=testHelp>Record five seconds of your screen outside a match. Test clips are saved in your library.</p>
+    <p class="statusline err" id=ffmpegNotice hidden>FFmpeg is missing. Install RoundLatch with the Windows installer to use recording tests.</p>
     <div class=foot>
       <button class=primary id=captureBtn>Test screen capture</button>
       <button class=ghost id=previewBtn>Create sample clip</button>
@@ -2016,16 +2017,20 @@ function message(id, text, type = '') {
   el.textContent = text;
   el.className = 'statusline ' + type;
 }
+let detectionRequest = 0;
 async function detect() {
+  const request = ++detectionRequest;
   message('#detectOut', 'Checking your Steam libraries…');
   const d = await api('/api/detect');
+  if (request !== detectionRequest) return;
   if (d.error) { message('#detectOut', d.error, 'err'); return; }
-  if (d.cs2_cfg_dir) $('#cs2_cfg_dir').placeholder = d.cs2_cfg_dir;
+  $('#cs2_cfg_dir').placeholder = d.cs2_cfg_dir || '…\\csgo\\cfg';
   if (d.obs_replay_dir && !$('#obs_replay_dir').value) $('#obs_replay_dir').placeholder = d.obs_replay_dir;
-  const game = d.gsi_installed ? 'CS2 integration installed.' : d.cs2_cfg_dir
-    ? 'CS2 found. Connect it here or finish setup to install the integration.'
+  $('#ffmpegNotice').hidden = Boolean(d.ffmpeg);
+  const game = d.gsi_installed ? 'CS2 integration is installed.' : d.cs2_cfg_dir
+    ? 'CS2 found. Select Connect CS2 to install the integration.'
     : 'CS2 folder not found. Open the custom installation section to enter the path.';
-  message('#detectOut', game + (d.ffmpeg ? ' FFmpeg found.' : ' FFmpeg is missing. Use the Windows installer or configure FFmpeg.'), d.gsi_installed && d.ffmpeg ? 'ok' : '');
+  message('#detectOut', game, d.gsi_installed ? 'ok' : '');
 }
 async function loadExisting() {
   const c = await api('/api/config');
