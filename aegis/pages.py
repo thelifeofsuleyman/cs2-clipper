@@ -309,6 +309,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     </div>
     <div class=capture-actions>
       <a class=settings-link href="/setup#connection" id=connectionLink>CS2 setup</a>
+      <button class=ghost id=retryCaptureStatus type=button hidden>Retry status</button>
     </div>
   </section>
 
@@ -610,9 +611,11 @@ async function loadStatus() {
     if ($('#captureDetail').textContent !== detail) $('#captureDetail').textContent = detail;
     $('#capturePanel').dataset.ready = false;
     $('#connectionLink').hidden = true;
+    $('#retryCaptureStatus').hidden = false;
     $('#saveReplay').disabled = true;
     return;
   }
+  $('#retryCaptureStatus').hidden = true;
   shareTargets = (s.enabled_targets || []).some(name => name !== 'gallery');
   $('#sendClip').hidden = Boolean(shareWindow) || !shareTargets;
   const rec = s.recorder;
@@ -714,6 +717,7 @@ async function finishReplayCheck(action) {
 $('#verifyConfirm').onclick = () => busy($('#verifyConfirm'), '', () => finishReplayCheck('confirm'));
 $('#verifyLater').onclick = () => busy($('#verifyLater'), '', () => finishReplayCheck('dismiss'));
 
+$('#retryCaptureStatus').onclick = () => busy($('#retryCaptureStatus'), 'Checking…', loadStatus);
 $('#saveReplay').onclick = () => busy($('#saveReplay'), 'Saving replay…', async () => {
   // The recorder can retry without audio before probing and cataloging the clip.
   const r = await api('/api/replay', {method:'POST'}, 75000);
