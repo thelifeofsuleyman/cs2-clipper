@@ -740,14 +740,14 @@ $('#verifyLater').onclick = () => busy($('#verifyLater'), '', () => finishReplay
 
 $('#retryCaptureStatus').onclick = () => busy($('#retryCaptureStatus'), 'Checking…', loadStatus);
 $('#saveReplay').onclick = () => busy($('#saveReplay'), 'Saving replay…', async () => {
+  const generation = playerGeneration;
   // The recorder can retry without audio before probing and cataloging the clip.
   const r = await api('/api/replay', {method:'POST'}, 75000);
   if (!r.ok) toast(r.error || r.detail || 'Could not save the replay.');
   else {
     loadClips(true);
-    openTab('clips');
     toast(r.warning || 'Replay saved to your library.');
-    playVideo(r.clip_id, r.clip);
+    if (activePage === 'clips' && playerGeneration === generation) playVideo(r.clip_id, r.clip);
   }
 }).finally(loadStatus);
 
