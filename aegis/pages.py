@@ -337,7 +337,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 
   <section data-panel=clips>
     <div class="bar library-bar">
-      <span class=library-count id=clipCount></span>
+      <span class=library-count id=clipCount role=status></span>
       <div class=library-tools>
         <label class=search id=clipSearchBox>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
         <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
@@ -823,8 +823,10 @@ function renderClips() {
     clips.sort((a, b) => (b.size_bytes ?? -1) - (a.size_bytes ?? -1));
   }
   const combinedSize = clips.reduce((total, clip) => total + (clip.size_bytes || 0), 0);
-  $('#clipCount').textContent = clips.length + (clips.length === 1 ? ' clip' : ' clips') +
+  const count = $('#clipCount');
+  const countText = clips.length + (clips.length === 1 ? ' clip' : ' clips') +
     (combinedSize ? ' · ' + fileSize(combinedSize) : '');
+  if (count.textContent !== countText) count.textContent = countText;
   const g = $('#clipGrid');
   const more = $('#moreClips');
   function updateMore() {
