@@ -60,7 +60,7 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
   font-size:11px;letter-spacing:.3px;padding:3px 8px;border-radius:7px}
 .badge.dur{left:auto;right:9px;background:rgba(5,7,10,.78);font-weight:600;color:#d7dce4}
 .card .body{padding:13px 14px;display:flex;flex-direction:column;gap:9px}
-.card .title{font-weight:600;font-size:14px;outline:none;border-radius:6px;line-height:1.35}
+.card .title{font-weight:600;font-size:14px;outline:none;border-radius:6px;line-height:1.35;overflow-wrap:anywhere}
 .card .title[contenteditable]:focus{box-shadow:0 0 0 2px var(--accent2);padding:1px 4px;margin:-1px -4px}
 .meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .meta .sep{width:3px;height:3px;border-radius:50%;background:var(--faint)}
@@ -181,7 +181,8 @@ dialog::backdrop{background:#000a}
 .batch-picker input{width:16px;height:16px;accent-color:var(--accent)}
 .batch-job{align-items:start}
 .batch-job ul{margin:6px 0 0;padding-left:18px}
-.batch-job li{line-height:1.65}
+.batch-job>div{min-width:0}
+.batch-job li{line-height:1.65;overflow-wrap:anywhere}
 .batch-job li span{color:var(--muted)}
 .app-health{margin:0 0 16px;padding:12px 16px;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--r)}
@@ -204,7 +205,9 @@ dialog::backdrop{background:#000a}
   border-radius:var(--r);padding-left:11px;color:var(--muted)}
 .search:focus-within{border-color:var(--accent2)}
 .search input{width:min(210px,45vw);padding:8px 10px 8px 0;background:none;border:0;box-shadow:none}
-.library-tools select{width:auto;padding:8px 10px}
+.library-tools select{width:auto;max-width:100%;min-width:0;padding:8px 10px}
+#collectionFilter{max-width:min(100%,28ch);text-overflow:ellipsis}
+#collectionChoices{min-width:0;overflow-wrap:anywhere}
 .card button.thumb{display:block;border:0;border-radius:0;padding:0;width:100%;color:var(--txt)}
 .thumb:focus-visible{outline-offset:-3px;z-index:1}
 .card .thumb img{display:block}
