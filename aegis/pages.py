@@ -338,6 +338,10 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         <select id=batchLimit><option value=10>10 MB</option><option value=25 selected>25 MB</option></select>
         <button class=primary id=queueBatch>Queue exports</button></div>
     </div>
+    <div class=foot id=batchLoadError hidden>
+      <span role=status id=batchLoadMessage></span>
+      <button id=retryBatchLoad type=button>Retry exports</button>
+    </div>
     <section id=batchJobs hidden aria-label="After-match exports"></section>
     <div class=grid id=clipGrid><div class=loading-msg>
       <span id=clipLoadMessage role=status>Loading clips…</span>
@@ -535,6 +539,7 @@ function openTab(tab) {
   $('#selectCollection').hidden = tab !== 'collections';
   $('#clipSort').hidden = tab === 'matches';
   $('#batchJobs').hidden = !exportsPage() || !$('#batchJobs').childElementCount;
+  $('#batchLoadError').hidden = !exportsPage() || !$('#batchLoadMessage').textContent;
   renderBatchSelection();
   if (exportsPage()) loadBatchJobs();
   if (tab === 'logs') {
@@ -1145,6 +1150,7 @@ function renderBatchSelection() {
   $('#batchCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');
 }
 
+$('#retryBatchLoad').onclick = () => busy($('#retryBatchLoad'), 'Checking…', () => loadBatchJobs(true));
 async function loadBatchJobs(force = false) {
   if (!force && pendingBatchRequests) return;
   const seq = ++batchRequest;
@@ -1155,7 +1161,12 @@ async function loadBatchJobs(force = false) {
   } finally {
     pendingBatchRequests--;
   }
-  if (seq !== batchRequest || data.error) return;
+  if (seq !== batchRequest) return;
+  const status = $('#batchLoadMessage');
+  const error = data.error || (!data.unchanged && !Array.isArray(data.jobs) ? 'Could not refresh exports.' : '');
+  if (status.textContent !== error) status.textContent = error;
+  $('#batchLoadError').hidden = !exportsPage() || !error;
+  if (error) return;
   const panel = $('#batchJobs');
   panel.dataset.zipAvailable = data.zip_available;
   if (data.unchanged) {
