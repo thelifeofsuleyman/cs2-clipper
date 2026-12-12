@@ -1277,6 +1277,7 @@ $('#queueBatch').onclick = () => busy($('#queueBatch'), 'Queuing…', async () =
 
 $('#clipSearch').oninput = event => {
   clearTimeout(clipSearchTimer);
+  if (activePage === 'collections') $('#selectCollection').disabled = true;
   if (event.isComposing) return;
   if (!event.target.value) renderClips();
   else clipSearchTimer = setTimeout(renderClips, 100);
