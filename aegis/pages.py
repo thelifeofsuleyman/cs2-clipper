@@ -354,7 +354,9 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <p class=player-error id=playerAudioNotice hidden>This clip has no audio track.
     <a class=settings-link href="/setup#recording">Recording settings</a>
   </p>
-  <p class=player-error id=playerError hidden>Could not play this video. It may have moved or use an unsupported format.</p>
+  <p class=player-error id=playerError hidden><span id=playerErrorMessage role=status></span>
+    <a class=settings-link id=playerDownload hidden>Download original</a>
+  </p>
   <div class=kill-timeline id=killTimeline hidden><span id=killTimelineLabel>Jump to a kill</span>
     <div class=kill-track id=killTrack role=group aria-labelledby=killTimelineLabel></div>
     <span id=killPosition role=status></span></div>
@@ -1317,10 +1319,29 @@ function playVideo(id) {
   $('#modalClose').focus();
   player.play().catch(() => {});
 }
-player.onerror = () => {
-  if (player.getAttribute('src')) $('#playerError').hidden = false;
+player.onerror = async () => {
+  const source = player.getAttribute('src');
+  if (!source || !playerDialog.open) return;
+  const generation = playerGeneration;
+  const message = $('#playerErrorMessage');
+  const download = $('#playerDownload');
+  message.textContent = 'Could not play this clip.';
+  download.hidden = true;
+  $('#playerError').hidden = false;
   $('#trimEditor').hidden = true;
   $('#killTimeline').hidden = true;
+
+  const response = await apiFetch(source, {method:'HEAD', cache:'no-store'}, 3000).catch(() => null);
+  if (!playerDialog.open || generation !== playerGeneration) return;
+  if (response?.ok) {
+    message.textContent = 'The clip file is available. Try opening it in a desktop video player.';
+    download.href = clipMedia(playerClipId, 'download');
+    download.hidden = false;
+  } else if (response?.status === 404) {
+    message.textContent = 'The clip file is missing. Reconnect its drive or relink the folder in Storage settings.';
+  } else if (response?.status === 503) {
+    message.textContent = 'The clip drive is unavailable. Reconnect it and open the clip again.';
+  }
 };
 $('#modalClose').onclick = () => playerDialog.close();
 playerDialog.onclose = () => {
