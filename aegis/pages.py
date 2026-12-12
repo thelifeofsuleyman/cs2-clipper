@@ -992,7 +992,8 @@ function bindCard(card) {
     renderBatchSelection();
   };
   const title = card.querySelector('[data-title]');
-  card.querySelector('[data-rename]').onclick = () => {
+  const rename = card.querySelector('[data-rename]');
+  rename.onclick = () => {
     card.querySelector('.card-more').open = false;
     title.focus();
     const range = document.createRange();
@@ -1002,19 +1003,38 @@ function bindCard(card) {
     selection.addRange(range);
   };
   card.querySelector('[data-play]').onclick = () => playVideo(id);
-  title.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); title.blur(); } };
+  title.onkeydown = event => {
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'Escape') title.textContent = title.dataset.title;
+    title.blur();
+  };
   title.onblur = async () => {
+    if (rename.disabled) return;
     const text = title.textContent.trim();
-    if (text === title.dataset.title) return;
-    const r = await api(clipApi(id), jsonPost({title: text}));
-    if (r.error) { title.textContent = title.dataset.title; toast(r.error); }
-    else {
+    if (text === title.dataset.title) {
+      title.textContent = title.dataset.title;
+      return;
+    }
+    rename.disabled = true;
+    title.contentEditable = 'false';
+    try {
+      const r = await api(clipApi(id), jsonPost({title: text}));
+      if (r.error || typeof r.title !== 'string') {
+        title.textContent = title.dataset.title;
+        toast(r.error || 'Could not rename the clip.');
+        return;
+      }
       const clip = clipsById.get(id);
       if (clip) {
         clip.title = r.title;
         clipSearchText.delete(clip);
       }
       title.textContent = title.dataset.title = r.title || 'Untitled';
+      if ($('#clipSearch').value.trim()) loadClips();
+    } finally {
+      rename.disabled = false;
+      title.contentEditable = 'plaintext-only';
     }
   };
   const favorite = card.querySelector('[data-fav]');
