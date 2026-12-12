@@ -536,6 +536,8 @@ function openTab(tab) {
     libraryViews.set(previous, libraryFilters.map(id => $(id).value));
   }
   activePage = tab;
+  const hash = tab === 'clips' ? '' : '#' + tab;
+  if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
   updateCaptureVisibility();
   for (const b of $$('.rail button[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   $('#pageTitle').textContent = dashboardTabs[tab];
