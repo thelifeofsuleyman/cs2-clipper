@@ -347,6 +347,8 @@ def test_library_poll_tracks_edits_and_external_files(app_client, data_dir, monk
     first = poll()
     assert not first["clips"][0]["missing"]
     assert poll(first["revision"]) == {"unchanged": True}
+    clock.now += 30
+    assert poll(first["revision"]) == {"unchanged": True}
     catalog.update("one", favorite=True)
     updated = poll(first["revision"])
     assert updated["clips"][0]["favorite"]

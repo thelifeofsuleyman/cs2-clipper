@@ -15,6 +15,8 @@ import secrets
 import tempfile
 import threading
 import time
+from functools import lru_cache
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from stat import S_ISREG
@@ -205,16 +207,22 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         return jsonify(lines=recent(200))
 
     # ───────── clips ─────────
+    @lru_cache(maxsize=1)
+    def library_snapshot(catalog_revision: int, file_check_period: int) -> tuple[str, str]:
+        # The cache key forces a fresh file check after catalog edits or every 30 seconds.
+        clips = app.json.dumps([_clip_json(c) for c in catalog.list()], separators=(",", ":"))
+        # Keep the revision stable if that check finds the same library.
+        revision = sha256(clips.encode("utf-8")).hexdigest()
+        return revision, clips
+
     @app.get("/api/clips")
     def api_clips():
         if "since" not in request.args:
             return jsonify(clips=[_clip_json(c) for c in catalog.list()])
-        # Recheck external file changes every 30 seconds. Read the revision first
-        # so concurrent edits always trigger another refresh.
-        revision = f"{catalog.revision}-{int(time.monotonic() // 30)}"
+        revision, clips = library_snapshot(catalog.revision, int(time.monotonic() // 30))
         if request.args["since"] == revision:
             return jsonify(unchanged=True)
-        return jsonify(revision=revision, clips=[_clip_json(c) for c in catalog.list()])
+        return app.response_class(f'{{"revision":"{revision}","clips":{clips}}}', mimetype="application/json")
 
     @app.post("/api/clips/<clip_id>")
     def api_update_clip(clip_id: str):
