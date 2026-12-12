@@ -316,7 +316,10 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         <button class=primary id=queueBatch>Queue exports</button></div>
     </div>
     <section id=batchJobs hidden aria-label="After-match exports"></section>
-    <div class=grid id=clipGrid><div class=loading-msg>Loading clips…</div></div>
+    <div class=grid id=clipGrid><div class=loading-msg>
+      <span id=clipLoadMessage role=status>Loading clips…</span>
+      <button class=btn id=retryClips type=button hidden>Retry</button>
+    </div></div>
     <button id=moreClips hidden style="margin-top:16px">Show more clips</button>
   </section>
 
@@ -629,12 +632,18 @@ async function loadClips(force = false) {
     pendingClipRequests--;
   }
   if (seq !== clipRequest) return;
-  if (r.error) {
-    if (!fingerprint) $('#clipGrid').textContent = r.error;
-    if (force) toast(r.error);
+  if (r.unchanged) return;
+  if (r.error || !Array.isArray(r.clips) || typeof r.revision !== 'string') {
+    const error = r.error || 'Could not load the clip library.';
+    if (!fingerprint) {
+      const status = $('#clipLoadMessage');
+      if (status.textContent !== error) status.textContent = error;
+      $('#retryClips').hidden = false;
+    } else if (force) {
+      toast(error);
+    }
     return;
   }
-  if (r.unchanged) return;
   libraryRevision = r.revision;
   const version = JSON.stringify(r.clips);
   if (!force && version === fingerprint) return;
@@ -646,6 +655,8 @@ async function loadClips(force = false) {
   fingerprint = version;
   renderClips();
 }
+
+$('#retryClips').onclick = () => busy($('#retryClips'), 'Retrying…', () => loadClips(true));
 
 const clipSearchText = new WeakMap();
 function matchesClipSearch(clip, terms) {
