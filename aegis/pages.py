@@ -141,7 +141,7 @@ dialog::backdrop{background:#000a}
 .rail .brand .rail-toggle-icon{width:15px;height:15px}
 .desktop[data-rail=compact]{grid-template-columns:52px minmax(0,1fr)}
 .desktop[data-rail=compact] .rail{padding-inline:6px}
-.desktop[data-rail=compact] .rail :is(.rail-label,.rail-toggle-icon,.rail-foot){display:none}
+.desktop[data-rail=compact] .rail :is(.rail-label,.rail-toggle-icon,#updStatus){display:none}
 .desktop[data-rail=compact] .rail :is(.brand,.rail-item){justify-content:center;padding-inline:0}
 .dashboard-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .rail nav{display:grid;gap:5px}
@@ -151,6 +151,10 @@ dialog::backdrop{background:#000a}
 .rail-item[aria-current],.rail-item[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent)}
 .rail-foot{margin-top:auto;padding:0 7px;display:grid;gap:9px;color:var(--faint);font-size:12px}
 .rail-foot button{justify-self:start;padding:6px 9px;font-size:12px;color:var(--muted)}
+.rail-foot button .ico{display:none}
+.desktop[data-rail=compact] .rail-foot{padding:0}
+.desktop[data-rail=compact] .rail-foot button{width:100%;min-height:34px;justify-content:center;padding:0}
+.desktop[data-rail=compact] .rail-foot button .ico{display:block}
 .workspace{max-width:1440px;padding:clamp(12px,2.4vw,34px);min-width:0}
 .page-heading{margin-bottom:16px}
 .page-heading h1{font-size:clamp(24px,3vw,36px);line-height:1.1;letter-spacing:-.045em;margin:0}
@@ -267,8 +271,11 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <a class=rail-item href="/setup" aria-label="Settings" title="Settings">%SETTINGS_ICON% <span class=rail-label>Settings</span></a>
   </nav>
   <div class=rail-foot>
-    <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases" target=_blank rel=noopener>Version %VER%</a>
-    <button class=ghost id=checkUpd>Check for updates</button>
+    <a class=rail-label href="https://github.com/thelifeofsuleyman/cs2-clipper/releases" target=_blank rel=noopener>Version %VER%</a>
+    <button class=ghost id=checkUpd aria-label="Check for updates" title="Check for updates">
+      <svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg>
+      <span class=rail-label>Check for updates</span>
+    </button>
     <span id=updStatus role=status></span>
   </div>
 </aside>
@@ -1700,8 +1707,9 @@ async function checkUpdate(manual = false) {
   if (r.update) showUpdate(r);
   if (manual) {
     const retry = formatRetryTime(r.retry_at);
-    $('#updStatus').textContent = r.error ? r.error + retry :
-      (r.update ? 'Update available' : 'You’re on the latest version');
+    const status = r.error ? r.error + retry : (r.update ? 'Update available' : 'You’re on the latest version');
+    $('#updStatus').textContent = status;
+    if ($('#desktop').dataset.rail === 'compact') toast(status);
   }
   const p = await api('/api/update/progress');
   if (p.state === 'downloading' || p.state === 'installing') {
@@ -1746,7 +1754,7 @@ $('#upBtn').onclick = async () => {
   });
   if (started) pollUpdate();
 };
-$('#checkUpd').onclick = () => busy($('#checkUpd'), 'Checking…', () => checkUpdate(true));
+$('#checkUpd').onclick = () => busy($('#checkUpd'), '', () => checkUpdate(true));
 const setupMessage = sessionStorage.getItem('aegisSetupMessage');
 if (setupMessage) { toast(setupMessage); sessionStorage.removeItem('aegisSetupMessage'); }
 let backgrounded = false;
