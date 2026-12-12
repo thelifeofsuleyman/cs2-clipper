@@ -351,6 +351,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <span id=batchCount role=status></span>
       <div class=library-tools><label for=batchLimit>Limit per clip</label>
         <select id=batchLimit><option value=10>10 MB</option><option value=25 selected>25 MB</option></select>
+        <button class=ghost id=clearBatch type=button>Clear selection</button>
         <button class=primary id=queueBatch>Queue exports</button></div>
     </div>
     <div class=foot id=batchLoadError hidden>
@@ -1217,8 +1218,18 @@ $('#undoDelete').onclick = () => busy($('#undoDelete'), '', async () => {
 function renderBatchSelection() {
   const count = selectedForExport.size;
   $('#batchSelection').hidden = !exportsPage() || count === 0;
-  $('#batchCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');
+  const status = $('#batchCount');
+  const text = count + (count === 1 ? ' clip selected' : ' clips selected');
+  if (status.textContent !== text) status.textContent = text;
 }
+$('#clearBatch').onclick = () => {
+  selectedForExport.clear();
+  for (const checkbox of $$('#clipGrid [data-batch-select]:checked')) checkbox.checked = false;
+  renderBatchSelection();
+  const search = $('#clipSearch');
+  const target = search.getClientRects().length ? search : $('.rail button[data-tab=' + activePage + ']');
+  target?.focus({preventScroll:true});
+};
 
 $('#retryBatchLoad').onclick = () => busy($('#retryBatchLoad'), 'Checking…', () => loadBatchJobs(true));
 async function loadBatchJobs(force = false) {
