@@ -987,7 +987,8 @@ function clipCard(c) {
       (c.duration ? '<span class="badge dur">' + Math.round(c.duration) + 's</span>' : '') + PLAY + '</button>' +
       '<div class=body><div class=title contenteditable=plaintext-only role=textbox aria-label="Clip title" data-title="' +
       title + '">' + title + '</div><div class=meta>' + escape(c.map) +
-      '<span class=sep></span>' + (c.missing ? 'File missing' : fileSize(c.size_bytes || 0)) + '</div>' +
+      '<span class=sep></span>' + (c.missing ? 'File missing' : fileSize(c.size_bytes || 0)) +
+      (!c.missing && c.has_audio === false ? '<span class=sep></span><span>No audio track</span>' : '') + '</div>' +
       (targets ? '<div class=targets>' + targets + '</div>' : '') +
       (exportsPage() ? '<label class=batch-picker><input type=checkbox data-batch-select' +
         (selectedForExport.has(c.id) ? ' checked' : '') + (c.missing ? ' disabled' : '') +
