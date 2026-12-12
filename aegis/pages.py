@@ -440,7 +440,7 @@ const ICONS={
 };
 const ic=n=>`<svg class=ico viewBox="0 0 24 24">${ICONS[n]||''}</svg>`;
 const PLAY=`<div class=play><div class=pbtn>${ic('play')}</div></div>`;
-let library = [], activePage = 'clips', clipRequest = 0, fingerprint = '';
+let library = [], activePage = 'clips', clipRequest = 0;
 let libraryRevision = '';
 let clipsById = new Map();
 const cardPageSize = 48;
@@ -634,9 +634,9 @@ async function loadClips(force = false) {
   }
   if (seq !== clipRequest) return;
   if (r.unchanged) return;
-  if (r.error || !Array.isArray(r.clips) || typeof r.revision !== 'string') {
+  if (r.error || !Array.isArray(r.clips) || typeof r.revision !== 'string' || !r.revision) {
     const error = r.error || 'Could not load the clip library.';
-    if (!fingerprint) {
+    if (!libraryRevision) {
       const status = $('#clipLoadMessage');
       if (status.textContent !== error) status.textContent = error;
       $('#retryClips').hidden = false;
@@ -645,9 +645,8 @@ async function loadClips(force = false) {
     }
     return;
   }
+  if (!force && r.revision === libraryRevision) return;
   libraryRevision = r.revision;
-  const version = JSON.stringify(r.clips);
-  if (!force && version === fingerprint) return;
   library = r.clips;
   clipsById = new Map(library.map(clip => [clip.id, clip]));
   for (const id of selectedForExport) {
@@ -655,7 +654,6 @@ async function loadClips(force = false) {
     if (!clip || clip.missing) selectedForExport.delete(id);
   }
   renderBatchSelection();
-  fingerprint = version;
   renderClips();
 }
 
@@ -676,7 +674,7 @@ function matchesClipSearch(clip, terms) {
 let clipSearchTimer;
 function renderClips() {
   clearTimeout(clipSearchTimer);
-  if (!fingerprint) return;
+  if (!libraryRevision) return;
   const query = $('#clipSearch').value.trim().toLowerCase();
   const terms = query ? query.split(/\\s+/) : [];
   const filter = $('#clipFilter').value;
