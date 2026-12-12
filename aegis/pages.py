@@ -143,12 +143,13 @@ dialog::backdrop{background:#000a}
 .desktop[data-rail=compact] .rail{padding-inline:6px}
 .desktop[data-rail=compact] .rail :is(.rail-label,.rail-toggle-icon,#updStatus){display:none}
 .desktop[data-rail=compact] .rail :is(.brand,.rail-item){justify-content:center;padding-inline:0}
+.desktop[data-rail=compact] .rail-item[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
 .dashboard-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .rail nav{display:grid;gap:5px}
 .rail-item{display:flex;align-items:center;gap:9px;padding:7px 9px;min-height:36px;border:1px solid transparent;
   border-radius:8px;background:transparent;color:var(--muted);font-weight:600;text-align:left}
 .rail-item:hover{background:var(--panel2);color:var(--txt)}
-.rail-item[aria-current],.rail-item[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent)}
+.rail-item[aria-current=page]{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent)}
 .rail-foot{margin-top:auto;padding:0 7px;display:grid;gap:9px;color:var(--faint);font-size:12px}
 .rail-foot button{justify-self:start;padding:6px 9px;font-size:12px;color:var(--muted)}
 .rail-foot button .ico{display:none}
@@ -269,11 +270,11 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <svg class="ico rail-toggle-icon" viewBox="0 0 24 24" aria-hidden=true><path d="m14 6-6 6 6 6"/></svg>
   </button>
   <nav id=mainNav aria-label="Main navigation">
-    <button class=rail-item data-tab=clips aria-label="Clip library" title="Clip library" aria-pressed=true>%FILM_ICON% <span class=rail-label>Clip library</span></button>
-    <button class=rail-item data-tab=matches aria-label="Matches" title="Matches" aria-pressed=false><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M4 6h16M4 12h16M4 18h10"/></svg> <span class=rail-label>Matches</span></button>
-    <button class=rail-item data-tab=collections aria-label="Collections" title="Collections" aria-pressed=false><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M3 7h7l2 2h9v11H3z"/></svg> <span class=rail-label>Collections</span></button>
-    <button class=rail-item data-tab=favorites aria-label="Favorites" title="Favorites" aria-pressed=false>%STAR_ICON% <span class=rail-label>Favorites</span></button>
-    <button class=rail-item data-tab=logs aria-label="Activity" title="Activity" aria-pressed=false>%ACTIVITY_ICON% <span class=rail-label>Activity</span></button>
+    <button class=rail-item data-tab=clips aria-label="Clip library" title="Clip library" aria-current=page>%FILM_ICON% <span class=rail-label>Clip library</span></button>
+    <button class=rail-item data-tab=matches aria-label="Matches" title="Matches"><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M4 6h16M4 12h16M4 18h10"/></svg> <span class=rail-label>Matches</span></button>
+    <button class=rail-item data-tab=collections aria-label="Collections" title="Collections"><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M3 7h7l2 2h9v11H3z"/></svg> <span class=rail-label>Collections</span></button>
+    <button class=rail-item data-tab=favorites aria-label="Favorites" title="Favorites">%STAR_ICON% <span class=rail-label>Favorites</span></button>
+    <button class=rail-item data-tab=logs aria-label="Activity" title="Activity">%ACTIVITY_ICON% <span class=rail-label>Activity</span></button>
     <a class=rail-item href="/setup" aria-label="Settings" title="Settings">%SETTINGS_ICON% <span class=rail-label>Settings</span></a>
   </nav>
   <div class=rail-foot>
@@ -553,7 +554,10 @@ function openTab(tab) {
   const hash = tab === 'clips' ? '' : '#' + tab;
   if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
   updateCaptureVisibility();
-  for (const b of $$('.rail button[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  for (const button of $$('.rail button[data-tab]')) {
+    if (button.dataset.tab === tab) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
   $('#pageTitle').textContent = dashboardTabs[tab];
   for (const link of settingsLinks) {
     const url = new URL(link.href);
