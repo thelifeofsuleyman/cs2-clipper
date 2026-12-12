@@ -178,7 +178,7 @@ dialog::backdrop{background:#000a}
 .capture-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;flex:none}
 .capture-panel .receipt{margin-top:6px;color:var(--ok)}
 .capture-panel .receipt[data-error=true]{color:var(--warn)}
-.storage-warning{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+.storage-warning{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;overflow-wrap:anywhere;
   gap:10px;padding:12px 16px;margin:0 0 14px;color:var(--warn);background:var(--panel);
   border:1px solid var(--line);border-radius:var(--r)}
 .match-group{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel)}
@@ -347,7 +347,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </div>
   <div class=storage-warning id=storageWarning hidden><span id=storageMessage role=status></span>
     <button id=reviewStorage>Review largest clips</button></div>
-  <div class=storage-warning id=undoDeleteBar hidden><span role=status>Clip moved to Recently deleted.</span>
+  <div class=storage-warning id=undoDeleteBar hidden><span id=undoDeleteMessage role=status></span>
     <button id=undoDelete>Undo</button></div>
 
   <section data-panel=clips>
@@ -1170,7 +1170,9 @@ function bindCard(card) {
       const r = await changeDeletedClip(id, 'trash');
       if (r.error) { toast(r.error); return; }
       lastDeleted = id;
+      const title = clipsById.get(id)?.title || 'Untitled clip';
       $('#undoDeleteBar').hidden = false;
+      $('#undoDeleteMessage').textContent = 'Moved to Recently deleted: ' + title;
       await loadClips(true);
     });
   };
