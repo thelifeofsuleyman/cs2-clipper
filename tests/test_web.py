@@ -368,6 +368,27 @@ def test_clip_audio_probe_distinguishes_silent_and_unknown(app_client, data_dir,
         assert listed["has_audio"] is expected
 
 
+def test_clip_media_handles_file_disappearing_during_open(app_client, data_dir, monkeypatch):
+    from aegis import paths
+    from aegis.clips import Clip
+
+    client, _, catalog, _ = app_client
+    path = data_dir / "clip.mp4"
+    path.write_bytes(b"video")
+    thumb = paths.thumbs_dir() / "preview.jpg"
+    thumb.write_bytes(b"image")
+    catalog.add(Clip(id="clip", path=str(path), created=1, thumb=thumb.name))
+
+    def disappeared(*args, **kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr("aegis.web.send_file", disappeared)
+    assert client.get("/clip/clip/video").status_code == 404
+    assert client.get("/clip/clip/download").status_code == 404
+    response = client.get("/clip/clip/thumb")
+    assert response.status_code == 200 and response.mimetype == "image/png"
+
+
 def test_clip_thumbnail_reuses_private_browser_cache(app_client, data_dir):
     from aegis import paths
     from aegis.clips import Clip

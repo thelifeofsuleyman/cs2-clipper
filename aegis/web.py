@@ -482,24 +482,33 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
     @app.get("/clip/<clip_id>/download")
     def clip_video(clip_id: str):
         c = catalog.get(clip_id)
-        if not c or not c.exists():
+        if not c:
             return "not found", 404
         path = Path(c.path)
-        if not path.is_file() or path.suffix.lower() not in _VIDEO_MIME:
+        mime = _VIDEO_MIME.get(path.suffix.lower())
+        try:
+            if not mime or not path.is_file():
+                return "not found", 404
+            return send_file(path, conditional=True, mimetype=mime,
+                             as_attachment=request.path.endswith("/download"))
+        except FileNotFoundError:
             return "not found", 404
-        return send_file(path, conditional=True, mimetype=_VIDEO_MIME[path.suffix.lower()],
-                         as_attachment=request.path.endswith("/download"))
+        except OSError:
+            return "The clip drive is unavailable.", 503
 
     @app.get("/clip/<clip_id>/thumb")
     def clip_thumb(clip_id: str):
         c = catalog.get(clip_id)
         if c and c.thumb:
-            root = paths.thumbs_dir().resolve()
-            tp = (root / c.thumb).resolve()
-            if tp.parent == root and tp.suffix.lower() == ".jpg" and tp.is_file():
-                response = send_file(tp, conditional=True, mimetype="image/jpeg")
-                response.headers["Cache-Control"] = "private, max-age=300"
-                return response
+            try:
+                root = paths.thumbs_dir().resolve()
+                tp = (root / c.thumb).resolve()
+                if tp.parent == root and tp.suffix.lower() == ".jpg" and tp.is_file():
+                    response = send_file(tp, conditional=True, mimetype="image/jpeg")
+                    response.headers["Cache-Control"] = "private, max-age=300"
+                    return response
+            except (OSError, RuntimeError):
+                pass
         return _placeholder_thumb()
 
     # ───────── montage ─────────
