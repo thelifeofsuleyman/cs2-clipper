@@ -296,6 +296,37 @@ def test_test_clip_endpoint_graceful_without_ffmpeg(app_client, monkeypatch):
     assert j["ok"] is False and "ffmpeg" in j["detail"].lower()
 
 
+def test_capture_test_saves_video_when_capture_method_cannot_be_saved(app_client, monkeypatch):
+    client, cfg, catalog, engine = app_client
+    cfg.set("recording.backend", "builtin")
+    cfg.set("recording.capture", "ddagrab")
+    cfg.set("first_run", False)
+
+    def capture(_ffmpeg, output, _seconds, _cfg):
+        output.write_bytes(b"test recording")
+        return "gdigrab"
+
+    def fail_update(_patch, *, persist):
+        assert persist
+        raise PermissionError("settings are locked")
+
+    def unexpected_restart():
+        raise AssertionError("The recorder should keep its current configuration")
+
+    monkeypatch.setattr("aegis.media.resolve_ffmpeg", lambda *_: "ffmpeg")
+    monkeypatch.setattr("aegis.media.capture_screen_test", capture)
+    monkeypatch.setattr("aegis.media.stream_info", lambda *_: (5.0, False))
+    monkeypatch.setattr("aegis.media.make_thumbnail", lambda *_: None)
+    monkeypatch.setattr(cfg, "update", fail_update)
+    monkeypatch.setattr(engine, "restart_recording", unexpected_restart)
+
+    result = client.post("/api/capture-test").get_json()
+    assert result["ok"] and result["warning"]
+    assert cfg.get("recording.capture") == "ddagrab"
+    assert catalog.get(result["clip_id"]).exists()
+    assert client.get(f"/clip/{result['clip_id']}/video").data == b"test recording"
+
+
 def test_library_poll_tracks_edits_and_external_files(app_client, data_dir, monkeypatch):
     from types import SimpleNamespace
     from aegis.clips import Clip

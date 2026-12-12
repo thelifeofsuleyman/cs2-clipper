@@ -2203,7 +2203,8 @@ function testClip(button, capture) {
     if (!r.ok) { message('#testOut', r.detail || r.error || 'Could not create the clip.', 'err'); return; }
     video.src = '/clip/' + encodeURIComponent(r.clip_id) + '/video';
     video.hidden = false;
-    message('#testOut', capture ? 'Screen test saved. Play it to check the image.' : 'Sample saved to your clip library.', 'ok');
+    const success = capture ? 'Screen test saved. Play it to check the image.' : 'Sample saved to your clip library.';
+    message('#testOut', r.warning || success, r.warning ? 'err' : 'ok');
   });
 }
 $('#captureBtn').onclick = () => testClip($('#captureBtn'), true);

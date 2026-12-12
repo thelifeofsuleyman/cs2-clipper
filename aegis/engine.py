@@ -828,15 +828,19 @@ class Engine:
         if not method:
             return {"ok": False,
                     "detail": "screen capture failed with both ddagrab and gdigrab — see the Activity log"}
-        # Remember the method that worked so the live recorder uses it too.
-        if self.cfg.get("recording.backend") == "builtin" and method != self.cfg.get("recording.capture"):
-            self.cfg.set("recording.capture", method)
-            self.cfg.save()
-            if not self.cfg.get("first_run"):
-                self.restart_recording()
-            log(f"Capture method switched to {method} (it's what works on this PC)")
         clip = self._catalog_test_clip(out, f"Screen capture test ({method})", 0, "screen capture test")
-        return {"ok": True, "clip_id": clip.id, "method": method}
+        result = {"ok": True, "clip_id": clip.id, "method": method}
+        if self.cfg.get("recording.backend") == "builtin" and method != self.cfg.get("recording.capture"):
+            try:
+                self.cfg.update({"recording": {"capture": method}}, persist=True)
+            except OSError as exc:
+                result["warning"] = "Screen test saved, but RoundLatch could not save the capture method."
+                log(f"Could not save capture method {method}: {exc}")
+            else:
+                if not self.cfg.get("first_run"):
+                    self.restart_recording()
+                log(f"Capture method switched to {method} (it's what works on this PC)")
+        return result
 
     def merge_round_clips(self, ids: list[str]) -> Clip | None:
         clips = [self.catalog.get(clip_id) for clip_id in ids]
