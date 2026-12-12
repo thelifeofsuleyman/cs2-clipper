@@ -349,13 +349,13 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 
   <section data-panel=clips>
     <div class="bar library-bar">
-      <span class=library-count id=clipCount role=status></span>
+      <span class=library-count id=clipCount role=status hidden></span>
       <div class=library-tools>
-        <label class=search id=clipSearchBox>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
-        <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
+        <label class=search id=clipSearchBox hidden>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
+        <select id=clipFilter aria-label="Filter clips" hidden><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button id=selectCollection hidden>Select for export</button>
-        <select id=clipSort aria-label="Sort clips"><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
+        <select id=clipSort aria-label="Sort clips" hidden><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
         <button id=openDeleted>Recently deleted</button>
       </div>
     </div>
@@ -876,7 +876,8 @@ function renderClips() {
   if (!clips.length) {
     const title = scope.length ? 'No matching clips' : collections ? 'No collections yet' : matches ? 'No match clips yet' :
       favorites ? 'No favorites yet' : 'Your clips will appear here';
-    const detail = scope.length ? 'Clear the search and filters to see your clips.' : collections ?
+    const detail = scope.length ? 'Clear the search and filters to see your clips.' :
+      !library.length && (collections || favorites) ? 'Save a clip first, then organize it from your clip library.' : collections ?
       'Open a clip’s More menu and choose Collections.' : matches ?
       'Clips captured during a connected CS2 match appear here by round.' :
       favorites ? 'Open a clip’s More menu and choose Favorite.' :
