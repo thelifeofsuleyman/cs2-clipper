@@ -1303,8 +1303,16 @@ async function loadDeletedClips() {
             lastDeleted = undefined;
             $('#undoDeleteBar').hidden = true;
           }
+          const index = [...list.children].indexOf(item);
+          const dialog = $('#deletedDialog');
+          const focus = document.activeElement;
+          const restoreFocus = index >= 0 && (focus === document.body || focus === dialog || item.contains(focus));
           item.remove();
           await Promise.all([loadDeletedClips(), loadClips(true)]);
+          if (restoreFocus && dialog.open && (document.activeElement === document.body || document.activeElement === dialog)) {
+            const next = list.children[Math.min(index, list.children.length - 1)];
+            (next?.querySelector('button') || $('#closeDeleted')).focus({preventScroll:true});
+          }
         });
       };
       actions.append(button);
