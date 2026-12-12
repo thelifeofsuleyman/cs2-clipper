@@ -1204,6 +1204,11 @@ function openCollections(id) {
   $('#collectionDialog').showModal();
 }
 $('#closeCollection').onclick = () => $('#collectionDialog').close();
+$('#newCollection').onkeydown = event => {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  $('#saveCollection').click();
+};
 $('#saveCollection').onclick = () => busy($('#saveCollection'), 'Saving…', async () => {
   const collections = $$('#collectionChoices input:checked').map(box => box.value);
   const name = $('#newCollection').value.trim();
