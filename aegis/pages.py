@@ -252,6 +252,12 @@ button[aria-busy=true]{cursor:progress}
 DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <title>RoundLatch</title><style>%CSS%
+.update-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#1a2433;
+  border:1px solid var(--accent2);border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
+.update-copy{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.update-copy span{display:block;color:var(--muted);font-size:12px}
+.update-actions{display:flex;gap:6px;flex-wrap:wrap}
+.update-banner progress{width:100%;height:7px;accent-color:var(--accent2)}
 #batchJobs [data-zip-wait]{display:none}
 #batchJobs[data-zip-available="false"] [data-batch-zip]{display:none}
 #batchJobs[data-zip-available="false"] [data-zip-wait]{display:inline}
@@ -283,16 +289,14 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <header class="page-heading dashboard-heading"><h1 id=pageTitle>Clip library</h1>
     <button class=primary id=saveReplay disabled>Save replay</button>
   </header>
-  <div id=updateBanner style="display:none;flex-wrap:wrap;align-items:center;gap:12px;background:#1a2433;
-    border:1px solid var(--accent2);border-radius:12px;padding:12px 16px;margin-bottom:18px">
-    <svg class=ico viewBox="0 0 24 24" style="color:var(--accent2);width:20px;height:20px"><line x1=12 y1=19 x2=12 y2=5/><polyline points="5 12 12 5 19 12"/></svg>
-    <div style="flex:1;min-width:200px"><b id=upVer></b> is available <span id=upNotes style="color:var(--muted)"></span></div>
-    <button class=primary id=upBtn>Update now</button>
-    <button class=ghost id=upDismiss>Later</button>
-    <div id=upBar style="display:none;flex-basis:100%;height:8px;background:var(--line);border-radius:4px;overflow:hidden">
-      <div id=upBarFill style="height:100%;width:0%;background:var(--accent2);transition:width .3s"></div>
+  <section class=update-banner id=updateBanner aria-label="App update" hidden>
+    <div class=update-copy><strong id=upVer>RoundLatch update</strong><span id=upNotes></span></div>
+    <div class=update-actions>
+      <button class=primary id=upBtn>Update now</button>
+      <button class=ghost id=upDismiss>Later</button>
     </div>
-  </div>
+    <progress id=upBar max=100 aria-label="Update download progress" hidden></progress>
+  </section>
   <div id=captureArea>
   <section class=capture-panel id=capturePanel aria-label="Capture status">
     <div class=capture-info>
@@ -1694,9 +1698,9 @@ $('#saveTrim').onclick = () => busy($('#saveTrim'), 'Saving copy…', async () =
 
 let updatePolling = false;
 function showUpdate(r) {
-  $('#upVer').textContent = 'v' + r.update.version;
-  $('#upNotes').textContent = r.update.notes ? ' · ' + r.update.notes.split('\\n')[0].slice(0, 96) : '';
-  $('#updateBanner').style.display = 'flex';
+  $('#upVer').textContent = 'RoundLatch v' + r.update.version + ' is available';
+  $('#upNotes').textContent = r.update.notes ? r.update.notes.split('\\n')[0].slice(0, 96) : '';
+  $('#updateBanner').hidden = false;
 }
 function formatRetryTime(timestamp) {
   return timestamp ? ' Try after ' + new Date(timestamp * 1000).toLocaleString(
@@ -1715,28 +1719,33 @@ async function checkUpdate(manual = false) {
   if (p.state === 'downloading' || p.state === 'installing') {
     pollUpdate();
   } else if (!p.error && !r.error && !r.update) {
-    $('#updateBanner').style.display = 'none';
+    $('#updateBanner').hidden = true;
   }
 }
 function pollUpdate() {
   if (updatePolling) return;
   updatePolling = true;
-  $('#updateBanner').style.display = 'flex';
-  $('#upBar').style.display = 'block';
+  $('#updateBanner').hidden = false;
+  const progress = $('#upBar');
+  progress.hidden = false;
+  progress.removeAttribute('value');
+  $('#upDismiss').hidden = true;
   $('#upBtn').disabled = true;
   async function readProgress() {
     const p = await api('/api/update/progress', {}, 4000);
     if (p.state === 'downloading') {
-      $('#upBarFill').style.width = (p.pct || 0) + '%';
+      if (p.total) progress.value = p.pct || 0;
+      else progress.removeAttribute('value');
       $('#upBtn').textContent = p.total ? 'Downloading ' + p.pct + '%' : 'Downloading…';
     } else if (p.state === 'installing') {
-      $('#upBarFill').style.width = '100%';
+      progress.value = 100;
       $('#upBtn').textContent = 'Installing…';
     } else if (p.state) {
       updatePolling = false;
       $('#upBtn').disabled = false;
       $('#upBtn').textContent = 'Update now';
-      $('#upBar').style.display = 'none';
+      progress.hidden = true;
+      $('#upDismiss').hidden = false;
       if (p.detail) toast(p.detail);
       return;
     }
@@ -1744,7 +1753,7 @@ function pollUpdate() {
   }
   readProgress();
 }
-$('#upDismiss').onclick = () => { $('#updateBanner').style.display = 'none'; };
+$('#upDismiss').onclick = () => { $('#updateBanner').hidden = true; };
 $('#upBtn').onclick = async () => {
   let started = false;
   await busy($('#upBtn'), 'Starting update…', async () => {
