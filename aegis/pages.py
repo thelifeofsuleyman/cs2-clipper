@@ -703,8 +703,11 @@ $('#reviewStorage').onclick = () => {
 };
 
 let pendingClipRequests = 0;
+function clipGridHasFocus() {
+  return $('#clipGrid').contains(document.activeElement);
+}
 async function loadClips(force = false) {
-  if (!force && (document.hidden || backgrounded || pendingClipRequests)) return;
+  if (!force && (document.hidden || backgrounded || pendingClipRequests || clipGridHasFocus())) return;
   const seq = ++clipRequest;
   pendingClipRequests++;
   let r;
@@ -713,7 +716,7 @@ async function loadClips(force = false) {
   } finally {
     pendingClipRequests--;
   }
-  if (seq !== clipRequest) return;
+  if (seq !== clipRequest || (!force && clipGridHasFocus())) return;
   if (r.unchanged) return;
   if (r.error || !Array.isArray(r.clips) || typeof r.revision !== 'string' || !r.revision) {
     const error = r.error || 'Could not load the clip library.';
@@ -1745,7 +1748,7 @@ setInterval(() => {
   if (document.hidden || backgrounded) return;
   if (activePage === 'logs') loadLogs();
   else {
-    if (!$('#clipGrid').contains(document.activeElement)) loadClips();
+    loadClips();
     if (exportsPage()) loadBatchJobs();
   }
 }, 5000);
