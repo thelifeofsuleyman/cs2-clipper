@@ -2025,7 +2025,10 @@ if (Object.hasOwn(dashboardTabs, initialTab) && initialTab !== 'clips') {
   openTab(initialTab);
   loadStatus();
 } else refreshVisibleDashboard();
-if (initialTab === 'deleted') $('#openDeleted').click();
+if (initialTab === 'deleted') {
+  history.replaceState(history.state, '', location.pathname + location.search);
+  $('#openDeleted').click();
+}
 if (%AUTO_UPDATE%) checkUpdate();
 setInterval(() => { if (!document.hidden && !backgrounded) loadStatus(); }, 3000);
 setInterval(() => {
