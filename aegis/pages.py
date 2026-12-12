@@ -1840,8 +1840,8 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <p class="statusline err" id=ffmpegNotice hidden>FFmpeg is missing. Install RoundLatch with the Windows installer to use recording tests.</p>
     <div class=foot>
       <button class=primary id=captureBtn>Test screen capture</button>
-      <button class=ghost id=previewBtn>Create sample clip</button>
-      <button class=ghost id=checkReplay>Verify replay shortcut and audio</button>
+      <button class=ghost id=previewBtn>Test playback with a sample</button>
+      <button class=ghost id=checkReplay>Test replay shortcut and audio</button>
     </div>
     <div class=statusline id=testOut role=status></div>
     <video id=testVideo controls playsinline hidden></video>
@@ -2416,13 +2416,16 @@ function testClip(button, capture) {
     if (hasChanges() && (!confirm('Save these settings and run the test?') || !(await save()) || hasChanges())) return;
     const video = $('#testVideo');
     video.pause();
-    video.hidden = true;
-    message('#testOut', capture ? 'Recording five seconds. RoundLatch will try another capture method if needed.' : 'Generating a sample with a test pattern and tone.');
+    message('#testOut', capture ? 'Recording five seconds of your screen…' : 'Creating a sample with a test pattern and tone…');
     const r = await api(capture ? '/api/capture-test' : '/api/test-clip', {method:'POST'}, 100000);
-    if (!r.ok) { message('#testOut', r.detail || r.error || 'Could not create the clip.', 'err'); return; }
+    if (!r.ok || !r.clip_id) {
+      const detail = r.detail || r.error || 'Could not create the clip.';
+      message('#testOut', detail + (video.hidden ? '' : ' You can still play the previous test below.'), 'err');
+      return;
+    }
     video.src = '/clip/' + encodeURIComponent(r.clip_id) + '/video';
     video.hidden = false;
-    const success = capture ? 'Screen test saved. Play it to check the image.' : 'Sample saved to your clip library.';
+    const success = capture ? 'Screen test saved. Play it to check the image.' : 'Sample saved. Play it to check the test pattern and tone.';
     message('#testOut', r.warning || success, r.warning ? 'err' : 'ok');
   });
 }
