@@ -1407,13 +1407,15 @@ $('#queueBatch').onclick = () => busy($('#queueBatch'), 'Queuing…', async () =
   }
 });
 
-$('#clipSearch').oninput = event => {
+function scheduleClipSearch(event) {
   clearTimeout(clipSearchTimer);
   if (activePage === 'collections') $('#selectCollection').disabled = true;
   if (event.isComposing) return;
   if (!event.target.value) renderClips();
   else clipSearchTimer = setTimeout(renderClips, 100);
-};
+}
+$('#clipSearch').oninput = scheduleClipSearch;
+$('#clipSearch').oncompositionend = scheduleClipSearch;
 $('#clipSearch').onkeydown = event => {
   if (event.key === 'Enter' && !event.isComposing) renderClips();
 };
