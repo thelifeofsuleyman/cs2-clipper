@@ -136,6 +136,37 @@ def test_builtin_save_without_capture_returns_none(cfg, tmp_path):
     assert rec.status()["backend"] == "builtin"
 
 
+@pytest.mark.parametrize("prioritize_fps", [False, True])
+def test_live_replay_mux_respects_game_fps_setting(cfg, tmp_path, monkeypatch, prioritize_fps):
+    cfg.set("recording.prioritize_game_fps", prioritize_fps)
+    rec = recorder.BuiltinRecorder(cfg)
+    rec._proc = SimpleNamespace(poll=lambda: None)
+    rec._speaker = SimpleNamespace(write=lambda spans, path: path.write_bytes(b"audio"))
+    monkeypatch.setattr(recorder.media, "resolve_ffmpeg", lambda _: "ffmpeg")
+    monkeypatch.setattr(recorder, "time", SimpleNamespace(monotonic=lambda: 20, time=lambda: 20))
+    segments = [(rec._bdir / f"seg_{i:03d}.ts", end * 10**9)
+                for i, end in enumerate((14, 16, 18, 20))]
+    for path, _ in segments:
+        path.write_bytes(b"segment")
+    monkeypatch.setattr(rec, "_segment_entries", lambda: segments)
+
+    commands = []
+
+    def remux(cmd, *, timeout, background):
+        assert background is prioritize_fps
+        commands.append(cmd)
+        if "-c:a" in cmd:
+            return SimpleNamespace(returncode=1, stderr="audio mux failed")
+        Path(cmd[-1]).write_bytes(b"replay")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(recorder.media, "_run", remux)
+    output = tmp_path / "replay.mp4"
+    assert rec.save(30, output, [(13, 16)]) == output
+    assert len(commands) == 2
+    assert "-c:a" in commands[0]
+
+
 def test_completed_buffer_can_be_saved_after_game_closes(cfg, tmp_path, monkeypatch):
     rec = recorder.BuiltinRecorder(cfg)
     rec._stage = "ready"

@@ -93,10 +93,11 @@ def probe_duration(ffmpeg: str, video: Path) -> float:
     return stream_info(ffmpeg, video)[0]
 
 
-def mux_speaker_audio(video_args: list[str], wav: Path, output: list[str]) -> subprocess.CompletedProcess:
+def mux_speaker_audio(video_args: list[str], wav: Path, output: list[str], *,
+                      background: bool = False) -> subprocess.CompletedProcess:
     return _run([*video_args, "-i", str(wav), "-map", "0:v:0", "-map", "1:a:0",
                  "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-af", "apad",
-                 "-shortest", *output], timeout=20)
+                 "-shortest", *output], timeout=20, background=background)
 
 
 def stream_info(ffmpeg: str, video: Path) -> tuple[float, bool]:

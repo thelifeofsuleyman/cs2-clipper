@@ -807,18 +807,19 @@ class BuiltinRecorder(Recorder):
                 for segment in segs:
                     duration = final_duration if finalized and segment == final_path else seg_time
                     spans.append((ends[segment] - duration, ends[segment]))
+                background = live and self.cfg.game_fps_priority()
                 if speaker and (not isinstance(speaker, ProcessAudioBuffer) or speaker.buffered.is_set()):
                     try:
                         wav = temp / "speaker.wav"
                         speaker.write(spans, wav)
-                        r = media.mux_speaker_audio(cmd, wav, output)
+                        r = media.mux_speaker_audio(cmd, wav, output, background=background)
                         if r.returncode == 0 and out_path.exists() and out_path.stat().st_size > 0:
                             self.last_saved_spans = tuple(spans)
                             return out_path
                         log(f"Speaker audio mux failed: {r.stderr[-200:]}")
                     except (OSError, ValueError, subprocess.SubprocessError) as exc:
                         log(f"Could not include speaker audio: {exc}")
-                r = media._run([*cmd, "-c", "copy", *output], timeout=20)
+                r = media._run([*cmd, "-c", "copy", *output], timeout=20, background=background)
         except Exception as e:
             log(f"Built-in recorder concat failed: {e}")
             if isinstance(e, OSError):
