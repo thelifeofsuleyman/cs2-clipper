@@ -324,7 +324,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <div class="bar library-bar">
       <span class=library-count id=clipCount></span>
       <div class=library-tools>
-        <label class=search>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
+        <label class=search id=clipSearchBox>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
         <select id=clipFilter aria-label="Filter clips"><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button id=selectCollection hidden>Select for export</button>
@@ -549,10 +549,6 @@ function openTab(tab) {
   }
   $('section[data-panel=clips]').hidden = tab === 'logs';
   $('section[data-panel=logs]').hidden = tab !== 'logs';
-  $('#clipFilter').hidden = exportsPage();
-  $('#collectionFilter').hidden = tab !== 'collections';
-  $('#selectCollection').hidden = tab !== 'collections';
-  $('#clipSort').hidden = tab === 'matches';
   $('#batchJobs').hidden = !exportsPage() || !$('#batchJobs').childElementCount;
   $('#batchLoadError').hidden = !exportsPage() || !$('#batchLoadMessage').textContent;
   renderBatchSelection();
@@ -774,6 +770,13 @@ function renderClips() {
   }
   const scope = favorites ? library.filter(c => c.favorite) : matches ? library.filter(c => c.match_id) :
     collections ? library.filter(c => c.collections?.includes(chooser.value)) : library;
+  const hasClips = scope.length > 0;
+  $('#clipSearchBox').hidden = !hasClips;
+  $('#clipCount').hidden = !hasClips;
+  $('#clipFilter').hidden = !hasClips || exportsPage();
+  $('#clipSort').hidden = !hasClips || matches;
+  chooser.hidden = !collections || !chooser.options.length;
+  $('#selectCollection').hidden = !collections || !hasClips;
   const clips = scope.filter(c => {
     const tags = Array.isArray(c.tags) ? c.tags : [];
     const included = exportsPage() || filter === 'all' ||
