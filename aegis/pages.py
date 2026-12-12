@@ -1643,8 +1643,11 @@ function updateTrimWindow() {
   save.disabled = !trimmed || save.getAttribute('aria-busy') === 'true';
   $('#shareTrim').disabled = !trimmed;
   const clip = playerClip;
-  $('#trimEstimate').textContent = trimmed && clip?.size_bytes ?
-    'Estimated at original bitrate · ' + fileSize(estimatedSelectionBytes(clip, {start, end}, player.duration)) : '';
+  const length = Number((end - start).toFixed(2));
+  const estimate = trimmed && clip?.size_bytes
+    ? ' · about ' + fileSize(estimatedSelectionBytes(clip, {start, end}, player.duration)) + ' at original bitrate'
+    : '';
+  $('#trimEstimate').textContent = 'Selection: ' + length + (length === 1 ? ' second' : ' seconds') + estimate;
   $('#trimWindow').style.left = (start / player.duration * 100) + '%';
   $('#trimWindow').style.width = ((end - start) / player.duration * 100) + '%';
 }
