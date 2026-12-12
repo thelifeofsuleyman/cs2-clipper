@@ -20,6 +20,8 @@ body{margin:0;color:var(--txt);background:var(--bg);
   font:14px/1.55 'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,sans-serif}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
+.skip-content{position:fixed;inset:8px auto auto 8px;z-index:70;padding:8px 12px;background:var(--panel);color:var(--txt);border-radius:var(--r)}
+.skip-content:not(:focus){clip-path:inset(50%);pointer-events:none}
 a{color:var(--accent2);text-decoration:none}
 .ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round}
@@ -274,6 +276,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 #batchJobs[data-zip-available="false"] [data-batch-zip]{display:none}
 #batchJobs[data-zip-available="false"] [data-zip-wait]{display:inline}
 </style></head><body>
+<a class=skip-content href="#pageTitle">Skip to content</a>
 <div class=desktop id=desktop data-rail=expanded>
 <aside class=rail>
   <button class=brand id=railToggle type=button aria-expanded=true aria-controls=mainNav aria-label="Collapse navigation" title="Collapse navigation">
@@ -298,7 +301,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </div>
 </aside>
 <main class=workspace>
-  <header class="page-heading dashboard-heading"><h1 id=pageTitle>Clip library</h1>
+  <header class="page-heading dashboard-heading"><h1 id=pageTitle tabindex="-1">Clip library</h1>
     <button class=primary id=saveReplay disabled>Save replay</button>
   </header>
   <section class=update-banner id=updateBanner aria-label="App update" hidden>
@@ -556,6 +559,10 @@ railToggle.onclick = () => {
 narrowRail.addEventListener('change', updateRail);
 updateRail();
 
+$('.skip-content').onclick = event => {
+  event.preventDefault();
+  $('#pageTitle').focus();
+};
 let captureNeedsAttention = true;
 function updateCaptureVisibility() {
   const libraryPage = activePage === 'clips';
@@ -2006,6 +2013,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 }
 @media(max-width:420px){.row{grid-template-columns:minmax(0,1fr);gap:6px}.row input[type=checkbox]{justify-self:start}}
 </style></head><body>
+<a class=skip-content href="#settingsTitle">Skip to content</a>
 <header class=topbar>
   <div class=brand>%BRAND_LOGO% <span>RoundLatch</span></div>
   <div class=settings-controls>
@@ -2013,7 +2021,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </div>
 </header>
 <main class=wizard>
-  <header class=page-heading><h1 id=settingsTitle>Settings</h1></header>
+  <header class=page-heading><h1 id=settingsTitle tabindex="-1">Settings</h1></header>
   <div class=settings-search role=search>
     <input type=search id=findSetting placeholder="Find a setting, such as audio, hotkey or save folder"
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
@@ -2199,6 +2207,10 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 <script>
 const $ = selector => document.querySelector(selector);
 %API_JS%
+$('.skip-content').onclick = event => {
+  event.preventDefault();
+  $('#settingsTitle').focus();
+};
 let savedSettings, firstRun = false, settingsBusy = false;
 const panels = [...document.querySelectorAll('[data-settings-panel]')];
 const links = [...document.querySelectorAll('.settings-nav a')];
