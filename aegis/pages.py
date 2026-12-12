@@ -1966,6 +1966,10 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .row input[type=checkbox]::before{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#c4cbd5}
 .row input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
 .row input[type=checkbox]:checked::before{left:19px;background:#18201a}
+@media(forced-colors:active){
+  .row input[type=checkbox]{appearance:auto;width:20px;height:20px;border-radius:0}
+  .row input[type=checkbox]::before{content:none}
+}
 .row input:disabled,.row select:disabled{opacity:.55}
 .statusline{font-size:13px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
 .statusline:empty{display:none}
