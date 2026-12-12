@@ -1687,6 +1687,8 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .step :is(input,select,summary,button){scroll-margin-block:110px}
 .settings-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
 .settings-nav{position:sticky;top:83px;display:grid;gap:5px}
+.settings-section-picker{display:none}
+.step{scroll-margin-top:70px}
 .hint{color:var(--muted);margin:6px 0 16px}
 .step{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
   padding:clamp(12px,2.1vw,22px);min-width:0}
@@ -1711,8 +1713,9 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 #testVideo{width:100%;margin-top:12px;border-radius:var(--r);background:#000}
 @media(max-width:660px){
   .settings-layout{display:block}
-  .settings-nav{position:static;display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
-  .settings-nav .rail-item{min-height:32px;padding:5px 8px}
+  .settings-nav{display:none}
+  .settings-section-picker{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .settings-section-picker select{min-width:0;padding:7px 9px}
   .settings-actions{padding:8px;margin-top:10px}
 }
 @media(max-width:420px){.row{grid-template-columns:minmax(0,1fr);gap:6px}.row input[type=checkbox]{justify-self:start}}
@@ -1730,6 +1733,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
     <div id=settingResults aria-live=polite></div>
   </div>
+  <label class=settings-section-picker>Section <select id=settingsSection></select></label>
   <div class=settings-layout>
   <nav class=settings-nav aria-label="Settings sections">
     <a class=rail-item href="#recording">Recording</a>
@@ -1989,8 +1993,12 @@ finder.closest('[role="search"]').addEventListener('keydown', event => {
     (next || finder).focus();
   }
 });
+const settingsSection = $('#settingsSection');
+settingsSection.replaceChildren(...links.map(link => new Option(link.textContent, link.hash.slice(1))));
+settingsSection.onchange = () => { location.hash = settingsSection.value; };
 function showSettingsSection(section) {
   if (!panels.some(panel => panel.id === section)) section = firstRun ? 'connection' : 'recording';
+  settingsSection.value = section;
   for (const panel of panels) panel.hidden = panel.id !== section;
   for (const link of links) {
     if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
