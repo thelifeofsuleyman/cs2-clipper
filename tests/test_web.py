@@ -121,7 +121,8 @@ def test_install_site_matches_first_run_connection_flow():
     assert "Local clip library" in html and "Sharing is configurable" in html
     assert "unknown-publisher warning" in html and "SHA-256 checksum" in html
     assert "Windows build workflow" in html and "Releases and checksums" in html
-    assert "Latest release and downloads" in html
+    assert "Download installer" in html and "Portable ZIP" in html
+    assert "Which download should I choose?" in html
     assert "https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-Setup.exe" in html
     assert "https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-portable.zip" in html
     assert 'href="https://github.com/thelifeofsuleyman/cs2-clipper/deployments">Website deployment' in html
