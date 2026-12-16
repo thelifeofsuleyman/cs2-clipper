@@ -44,10 +44,11 @@ if ($Ffmpeg) {
     New-Item -ItemType Directory -Force $vendor | Out-Null
     if (-not (Test-Path "$vendor\ffmpeg.exe")) {
         # BtbN's GitHub release builds are CI-friendly (gyan.dev rate-limits runners).
-        $assetName = "ffmpeg-master-latest-win64-gpl.zip"
-        $url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/$assetName"
-        $release = Invoke-RestMethod "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest"
-        $asset = $release.assets | Where-Object { $_.name -eq $assetName -and $_.browser_download_url -eq $url }
+        $release = Invoke-RestMethod "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest"
+        $assets = @($release.assets | Where-Object { $_.name -match '^ffmpeg-.*-win64-gpl\.zip$' })
+        if ($assets.Count -ne 1) { throw "Expected one win64 GPL FFmpeg archive in the latest release" }
+        $asset = $assets[0]
+        $url = $asset.browser_download_url
         if ($asset.digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "FFmpeg download digest is unavailable" }
         Write-Host "Downloading ffmpeg (BtbN win64-gpl)..." -ForegroundColor Cyan
         $vendorRoot = (Resolve-Path -LiteralPath $vendor).Path
