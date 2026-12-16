@@ -102,7 +102,7 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
 .diagnostic-copy{width:100%;min-height:110px;resize:vertical;background:var(--panel);color:var(--txt);padding:8px;border:1px solid var(--line);border-radius:var(--r)}
 .logbox{background:#07090d;border:1px solid var(--line);border-radius:var(--r2);padding:16px 18px;
   font-family:'Cascadia Mono',Consolas,monospace;font-size:12.5px;line-height:1.7;color:#b8c0cc;
-  height:clamp(150px,52vh,540px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+  min-height:120px;max-height:clamp(150px,52vh,540px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .logbox[data-empty=true]{height:auto;min-height:72px;display:flex;align-items:center;color:var(--muted)}
 .dialog{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r2);
   padding:clamp(12px,4vw,24px);max-width:430px;overflow-wrap:anywhere;box-shadow:var(--shadow)}
@@ -444,7 +444,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         </details>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button class=ghost id=toggleClipSelection type=button aria-pressed=false hidden>Select clips</button>
-        <button id=selectCollection hidden>Select all clips for export</button>
+        <button class=ghost id=selectCollection hidden>Select all</button>
       </div>
     </div>
     <div class=batch-actions id=batchSelection hidden>
@@ -481,6 +481,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       </div>
     </div>
     <p id=logStatus class=library-count role=status hidden></p>
+    <p id=logMatches class=library-count role=status hidden></p>
     <div class=logbox id=logBox role=region aria-label="Recorder log" tabindex=0>Loading…</div>
     <p class=library-count id=footStatus></p>
     <div class=bar>
@@ -572,7 +573,6 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <div class=dialog-actions>
     <a class=settings-link id=downloadClip download>Download original</a>
     <button id=sendClip hidden>Send to destinations</button>
-    <button class=ghost id=closeShare>Close</button>
   </div>
   <details class=share-copy id=shareCopyOptions>
     <summary id=shareCopySummary>Make a smaller copy</summary>
@@ -586,6 +586,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <p>Encoding waits for a break in CS2. You keep the original.</p>
     <p id=shareStatus role=status></p>
   </details>
+  <div class=dialog-actions><button class=ghost id=closeShare>Close</button></div>
 </dialog>
 %EXIT_DIALOG%
 <div class=toast id=toast role=status></div>
@@ -1089,7 +1090,8 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   if (collections) {
     const select = $('#selectCollection');
     select.disabled = !clips.some(clip => !clip.missing);
-    select.textContent = query ? 'Select all results for export' : 'Select all collection clips';
+    select.textContent = 'Select all';
+    select.setAttribute('aria-label', query ? 'Select all search results for export' : 'Select all collection clips for export');
     select.onclick = () => selectCollectionClips(clips);
   }
   exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
@@ -1978,6 +1980,9 @@ logSearch.oninput = () => renderActivity(true);
 function renderActivity(reset = false) {
   const query = logSearch.value.trim().toLowerCase();
   const lines = query ? logLines.filter(line => line.toLowerCase().includes(query)) : logLines;
+  const matches = $('#logMatches');
+  matches.hidden = !query;
+  matches.textContent = query ? lines.length + ' of ' + logLines.length + ' entries match' : '';
   const next = lines.join('\\n') || (query ? 'No matching activity. Clear the search to see all entries.' : 'No activity yet.');
   logBox.dataset.empty = String(!lines.length);
   if (logBox.textContent !== next) {

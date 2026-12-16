@@ -106,13 +106,19 @@ def test_library(ui):
             expect(rounds).to_have_count(4)
             if page.viewport_size["width"] >= 1440:
                 assert rounds.nth(2).bounding_box()["y"] == rounds.first.bounding_box()["y"]
+        if tab == "logs":
+            expect(find("#logBox")).to_contain_text("Buffer ready")
+            assert find("#logBox").bounding_box()["height"] < 200
         check_width(page)
     find("#logSearch").fill("AUDIO")
     expect(find("#logBox")).to_have_text("Audio connected")
+    expect(find("#logMatches")).to_have_text("1 of 2 entries match")
     find("#logSearch").fill("missing")
     expect(find("#logBox")).to_contain_text("No matching")
+    expect(find("#logMatches")).to_have_text("0 of 2 entries match")
     find("#logSearch").fill("")
     expect(find("#logBox")).to_contain_text("Buffer ready")
+    expect(find("#logMatches")).to_be_hidden()
     find("#appHealth summary").click()
     check_width(page)
     find("#mainNav a").click()
