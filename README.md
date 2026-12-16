@@ -67,7 +67,7 @@ suggest a feature through [GitHub Issues](https://github.com/thelifeofsuleyman/c
    Compatible recordings keep their original video frames. RoundLatch adjusts the audio
    and kill markers to the combined timeline and keeps the source clips.
 
-The **Check your first replay** card helps you connect CS2, assign and test a
+The **Test a replay** card helps you connect CS2, assign and test a
 shortcut, and play back a clip to check its picture and sound. Open **Settings
 → Test recording** to run the check again.
 

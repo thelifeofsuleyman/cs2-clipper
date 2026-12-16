@@ -178,3 +178,49 @@ def test_empty_library(ui):
         check_width(page)
         find("[data-open-library]").click()
         expect(find("#pageTitle")).to_have_text("Clip library")
+
+
+@pytest.mark.parametrize("ui", [(560, 1)], indirect=True)
+def test_library_refresh_keeps_keyboard_focus(ui, app_client, data_dir):
+    from aegis.clips import Clip
+
+    page, _ = ui
+    catalog = app_client[2]
+    page.goto("/")
+    cards = page.locator("#clipGrid .card")
+    expect(cards).to_have_count(1)
+    cards.first.locator(".thumb").focus()
+    path = data_dir / "new-clip.mp4"
+    path.touch()
+    catalog.add(Clip(id="new-clip", path=str(path), created=time.time(),
+                     title="New clip", map_name="de_mirage"))
+    page.evaluate("loadClips()")
+    expect(cards).to_have_count(1)
+    expect(cards.first.locator(".thumb")).to_be_focused()
+    expect(page.locator("#clipUpdateNotice")).to_be_visible()
+    page.locator("#clipSearch").focus()
+    expect(cards).to_have_count(2)
+    expect(page.locator("#clipUpdateNotice")).to_be_hidden()
+    cards.first.locator(".thumb").focus()
+    path2 = data_dir / "third-clip.mp4"
+    path2.touch()
+    catalog.add(Clip(id="third-clip", path=str(path2), created=time.time() + 1,
+                     title="Third clip", map_name="de_mirage"))
+    page.evaluate("loadClips()")
+    expect(cards).to_have_count(2)
+    focused_id = cards.first.get_attribute("data-id")
+    cards.first.locator(".thumb").press("Enter")
+    expect(page.locator("#modal")).to_be_visible()
+    page.locator("#modalClose").click()
+    expect(cards).to_have_count(3)
+    expect(page.locator(f'#clipGrid .card[data-id="{focused_id}"] .thumb')).to_be_focused()
+    path3 = data_dir / "fourth-clip.mp4"
+    path3.touch()
+    catalog.add(Clip(id="fourth-clip", path=str(path3), created=time.time() + 2,
+                     title="Fourth clip", map_name="de_mirage"))
+    page.evaluate("loadClips()")
+    expect(page.locator("#clipUpdateNotice")).to_be_visible()
+    page.locator("#showClipUpdates").click()
+    expect(cards).to_have_count(4)
+    expect(page.locator("#clipUpdateNotice")).to_be_hidden()
+    expect(cards.first.locator(".thumb")).to_be_focused()

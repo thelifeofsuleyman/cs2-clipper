@@ -464,6 +464,10 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <span class=library-count id=clipRefreshMessage role=status></span>
       <button type=button id=retryClipRefresh>Retry library refresh</button>
     </div>
+    <div class=bar id=clipUpdateNotice hidden>
+      <span class=library-count role=status>Library updates are ready.</span>
+      <button type=button id=showClipUpdates>Show updates</button>
+    </div>
     <div class=grid id=clipGrid><div class=loading-msg>
       <span id=clipLoadMessage role=status>Loading clips…</span>
       <button class=btn id=retryClips type=button hidden>Retry</button>
@@ -914,11 +918,27 @@ $('#reviewStorage').onclick = () => {
 };
 
 let pendingClipRequests = 0;
+let deferredClipResponse;
 function clipGridHasFocus() {
   return $('#clipGrid').contains(document.activeElement);
 }
+$('#clipGrid').addEventListener('focusout', () => setTimeout(() => {
+  if (clipGridHasFocus() || !deferredClipResponse) return;
+  const response = deferredClipResponse;
+  deferredClipResponse = undefined;
+  $('#clipUpdateNotice').hidden = true;
+  applyClipResponse(response, false);
+}, 0));
+$('#showClipUpdates').onclick = () => {
+  const response = deferredClipResponse;
+  if (!response) return;
+  deferredClipResponse = undefined;
+  $('#clipUpdateNotice').hidden = true;
+  applyClipResponse(response, false);
+  $('#clipGrid .card .thumb, #clipGrid .empty button')?.focus();
+};
 async function loadClips(force = false) {
-  if (!force && (document.hidden || backgrounded || pendingClipRequests || clipGridHasFocus())) return;
+  if (!force && (document.hidden || backgrounded || pendingClipRequests || deferredClipResponse)) return;
   const seq = ++clipRequest;
   pendingClipRequests++;
   let r;
@@ -927,7 +947,17 @@ async function loadClips(force = false) {
   } finally {
     pendingClipRequests--;
   }
-  if (seq !== clipRequest || (!force && clipGridHasFocus())) return;
+  if (seq !== clipRequest) return;
+  if (!force && !r.error && Array.isArray(r.clips) && r.revision !== libraryRevision && clipGridHasFocus()) {
+    deferredClipResponse = r;
+    $('#clipUpdateNotice').hidden = false;
+    return;
+  }
+  deferredClipResponse = undefined;
+  $('#clipUpdateNotice').hidden = true;
+  applyClipResponse(r, force);
+}
+function applyClipResponse(r, force) {
   if (r.unchanged) {
     showClipRefreshError('');
     return;
@@ -1929,6 +1959,7 @@ $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async 
 $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
   const id = shareClip.id;
   $('#shareDialog').close();
+  toast('Sending clip to your destinations…');
   const r = await api(clipApi(id) + '/share', {method:'POST'}, 320000);
   const statuses = Object.entries(r.results || {}).filter(([name]) => name !== 'gallery');
   toast(r.error || (statuses.length ? statuses.map(([name, status]) => name + ' · ' + status).join(' | ') : 'No sharing destinations are enabled.'));
