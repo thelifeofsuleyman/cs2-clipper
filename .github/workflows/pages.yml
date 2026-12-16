@@ -74,8 +74,10 @@ jobs:
             exit 1
           fi
           current_state=$(gh api "repos/$GH_REPO/deployments/$current_id/statuses?per_page=1" | jq -r '.[0].state // ""')
-          if [[ "$current_state" != success ]]; then
-            echo "The current GitHub Pages deployment is not successful; keeping deployment history." >&2
+          # GitHub keeps the environment status in_progress until this job exits;
+          # reaching this step means actions/deploy-pages itself succeeded.
+          if [[ "$current_state" != success && "$current_state" != in_progress ]]; then
+            echo "The current GitHub Pages deployment did not succeed; keeping deployment history." >&2
             exit 1
           fi
           removed=0

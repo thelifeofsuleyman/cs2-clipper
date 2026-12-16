@@ -84,6 +84,9 @@ tray icon reopens the library.
   If capture uses the CPU, the dashboard shows a warning. **Low impact**
   captures at 540p and 24 fps and skips highlight effects.
 
+<details>
+<summary>More recording, storage, audio, and sharing controls</summary>
+
 Automatic highlights keep the moments around each kill and cut longer gaps
 between them. **Save replay** saves a continuous window of the configured length.
 Automatic highlights skip Deathmatch by default. Change the mode filter in
@@ -149,6 +152,8 @@ pause when you switch away. Use borderless windowed mode if exclusive fullscreen
 prevents Windows from capturing the game. The built-in audio controls show
 playback levels, warn about silence or a changed default device, and can record
 a short audio preview.
+
+</details>
 
 ## Troubleshooting
 

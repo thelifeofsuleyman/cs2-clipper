@@ -131,6 +131,7 @@ def test_install_site_matches_first_run_connection_flow():
     assert "![RoundLatch clip library preview](docs/images/roundlatch-library-preview.png)" in readme
     assert "does not independently verify the file's origin or integrity" in readme
     assert "automatic sharing is a separate setting" in readme
+    assert "<summary>More recording, storage, audio, and sharing controls</summary>" in readme
     release_workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "sha256sum RoundLatch-Setup.exe RoundLatch-portable.zip > SHA256SUMS.txt" in release_workflow
     assert "Keep only the newest version tag" in release_workflow
@@ -142,6 +143,7 @@ def test_install_site_matches_first_run_connection_flow():
     assert "Manual update:" in pages_workflow
     assert "Keep only the live website deployment" in pages_workflow
     assert "deployments: write" in pages_workflow
+    assert 'current_state" != success && "$current_state" != in_progress' in pages_workflow
 
 
 def test_dashboard_tabs_have_clip_and_activity_views(app_client):
