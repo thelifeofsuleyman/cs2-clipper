@@ -199,16 +199,33 @@ dialog::backdrop{background:#000a}
 .storage-warning{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;overflow-wrap:anywhere;
   gap:10px;padding:12px 16px;margin:0 0 14px;color:var(--warn);background:var(--panel);
   border:1px solid var(--line);border-radius:var(--r)}
-.match-group{grid-column:1/-1;justify-self:start;width:fit-content;max-width:min(100%,1240px);border:1px solid var(--line);
+.match-group{grid-column:1/-1;justify-self:start;width:100%;max-width:1240px;min-width:0;border:1px solid var(--line);
   border-radius:var(--r2);background:var(--panel)}
-.match-group summary{padding:16px;cursor:pointer;overflow-wrap:anywhere}
-.match-group summary span{color:var(--muted);font-size:13px}
-.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start;gap:10px;padding:0 12px 12px}
-.match-round{min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:#14171c}
-.match-round h3{margin:0 0 8px;font-size:14px;color:var(--muted)}
-.match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start;gap:10px}
-.match-round .card{display:grid;grid-template-columns:100px minmax(0,1fr);max-width:360px;min-width:0}
-.match-round .card .thumb{aspect-ratio:16/10;align-self:start}
+.match-group[data-clips="1"]{max-width:540px}
+.match-group[data-clips="2"]{max-width:900px}
+.match-group>summary{padding:14px;cursor:pointer;overflow-wrap:anywhere}
+.match-group>summary::marker{color:var(--muted)}
+.match-group>summary span{color:var(--muted);font-size:13px}
+.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
+.match-round{min-width:0;container-type:inline-size}
+.match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
+.match-round h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.match-round>[data-merge-round]{margin-bottom:8px;max-width:100%;white-space:normal}
+.match-round>.sub{display:block;margin-bottom:8px}
+.match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));gap:10px}
+.match-round .card{display:grid;grid-template-columns:104px minmax(0,1fr);min-width:0;background:#14171c}
+.match-round .card .thumb{aspect-ratio:auto;height:88px;align-self:start;text-align:center}
+.match-round .card .thumb img{display:block}
+.match-round .play .pbtn,.match-round .thumb-placeholder-icon{width:30px;height:30px}
+.match-round .play .ico{width:14px;height:14px}
+.match-round .badge{top:4px;left:4px;padding:2px 5px}
+.match-round .badge.dur{left:auto;right:4px}
+.match-round .card-more[open]{flex-basis:100%}
+.match-round .card-more-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@container (max-width:275px){
+  .match-round .card{grid-template-columns:minmax(0,1fr)}
+  .match-round .card .thumb{height:104px}
+}
 .match-round .card .body{min-width:0;padding:8px 10px;gap:5px}
 .match-round .card .title{font-size:13px}
 .match-round .card .actions{gap:5px;flex-wrap:wrap}
@@ -245,6 +262,11 @@ dialog::backdrop{background:#000a}
 .library-refine{position:relative;margin:0;border:0;min-width:0}
 .library-refine summary{list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);font-weight:500;white-space:nowrap}
 .library-refine summary::-webkit-details-marker{display:none}
+.library-refine summary{cursor:pointer}
+.library-refine summary::after{content:'';display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-3px) rotate(45deg);margin-left:10px}
+.library-refine[open] summary::after{transform:rotate(225deg)}
+.library-refine[data-active=true] summary{color:var(--accent);background:var(--accent-bg)}
+.library-refine summary:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 .library-refine[open] summary{border-color:var(--accent2)}
 .library-refine-panel{position:absolute;top:calc(100% + 7px);right:0;z-index:25;display:grid;gap:8px;min-width:200px;
   max-width:min(260px,85vw);padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
@@ -287,6 +309,8 @@ button[aria-busy=true]{cursor:progress}
   .play .ico{width:14px;height:14px}
   .library-tools{gap:6px}
   .library-tools .search{flex:1 1 140px;min-width:0}
+  .library-refine[open]{flex:1 0 100%;max-width:100%}
+  .library-refine[open] .library-refine-panel{position:static;min-width:0;max-width:100%;margin-top:6px;box-shadow:none}
   .search input{width:100%;min-width:0}
 }
 @media(max-width:720px){
@@ -415,6 +439,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
           <div class=library-refine-panel>
             <select id=clipFilter aria-label="Filter clips" hidden><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
             <select id=clipSort aria-label="Sort clips" hidden><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
+            <button type=button class=ghost id=resetRefine hidden>Reset filter and sort</button>
           </div>
         </details>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
@@ -450,6 +475,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <div class=bar>
       <h2>Recorder log</h2>
       <div class=library-tools>
+        <label class=search>%SEARCH_ICON%<input type=search id=logSearch placeholder="Search activity" aria-label="Search activity" aria-controls=logBox disabled></label>
         <button class=ghost id=retryLogs hidden>Retry log</button>
         <button class=ghost id=latestLog disabled>Jump to latest</button>
       </div>
@@ -889,7 +915,7 @@ $('#reviewStorage').onclick = () => {
   $('#clipFilter').value = 'all';
   $('#clipSort').value = 'largest';
   renderClips();
-  $('#clipSort').focus();
+  $('#libraryRefine summary').focus();
 };
 
 let pendingClipRequests = 0;
@@ -969,6 +995,41 @@ function matchesClipSearch(clip, terms) {
 }
 
 let clipSearchTimer;
+const refine = $('#libraryRefine');
+const refineSummary = refine.querySelector('summary');
+function syncRefine() {
+  const filter = $('#clipFilter'), sort = $('#clipSort');
+  const filtered = !filter.hidden && filter.value !== 'all';
+  const sorted = !sort.hidden && sort.value !== 'newest';
+  const label = filter.hidden ? 'Sort' : 'Filter & sort';
+  const active = [filtered && filter.selectedOptions[0]?.text, sorted && sort.selectedOptions[0]?.text].filter(Boolean);
+  refine.dataset.active = String(active.length > 0);
+  $('#resetRefine').hidden = !active.length;
+  $('#resetRefine').textContent = filter.hidden ? 'Reset sort' : 'Reset filter and sort';
+  refineSummary.textContent = active.length > 1 ? label + ' (2)' : active[0] || label;
+  refineSummary.setAttribute('aria-label', [label, ...active].join(', '));
+  if (refine.hidden) refine.open = false;
+}
+refine.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !refine.open || event.isComposing) return;
+  event.preventDefault();
+  refine.open = false;
+  refineSummary.focus();
+});
+function dismissRefine(event) {
+  if (refine.open && !refine.contains(event.target)) refine.open = false;
+}
+document.addEventListener('click', dismissRefine);
+document.addEventListener('keyup', event => {
+  if (event.key === 'Tab') dismissRefine(event);
+});
+$('#resetRefine').onclick = () => {
+  $('#clipFilter').value = 'all';
+  $('#clipSort').value = 'newest';
+  refine.open = false;
+  renderClips();
+  refineSummary.focus();
+};
 function clearClipFilters() {
   $('#clipSearch').value = '';
   $('#clipFilter').value = 'all';
@@ -1012,6 +1073,7 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   $('#clipFilter').hidden = !hasClips || exportsPage();
   $('#clipSort').hidden = !hasClips || matches;
   $('#libraryRefine').hidden = $('#clipFilter').hidden && $('#clipSort').hidden;
+  syncRefine();
   chooser.hidden = !collections || !chooser.options.length;
   $('#selectCollection').hidden = !collections || !hasClips;
   const clips = scope.filter(c => {
@@ -1051,7 +1113,8 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   }
   const count = $('#clipCount');
   const narrowed = clips.length < scope.length;
-  $('#clearClipFilters').hidden = !narrowed || !clips.length;
+  $('#clearClipFilters').hidden = !clips.length || (!query && (exportsPage() || filter === 'all'));
+  $('#clearClipFilters').textContent = exportsPage() || filter === 'all' ? 'Clear search' : 'Clear filters';
   const countText = clips.length + (narrowed ? ' of ' + scope.length + ' clips' : clips.length === 1 ? ' clip' : ' clips');
   if (count.textContent !== countText) count.textContent = countText;
   const g = $('#clipGrid');
@@ -1149,7 +1212,7 @@ function renderMatches(grid, clips, more, previous) {
       const rounds = roundCount ? roundCount + (roundCount === 1 ? ' round' : ' rounds') : '';
       const label = [mode && mode[0].toUpperCase() + mode.slice(1), date, count, rounds].filter(Boolean).join(' · ');
       const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');
-      return '<details class=match-group data-match="' + escape(id) + '"' +
+      return '<details class=match-group data-match="' + escape(id) + '" data-clips="' + clips.length + '"' +
         ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary aria-label="' + escape(accessibleLabel) + '"><strong>' + escape(map) +
         '</strong><span>' + (label ? ' · ' + escape(label) : '') + '</span></summary></details>';
   };
@@ -1911,10 +1974,20 @@ async function loadLogs() {
     if (logBox.textContent === 'Loading…') logBox.textContent = 'Recorder log unavailable.';
     return;
   }
-  const next = r.lines.join('\\n') || 'No activity yet.';
-  logBox.dataset.empty = String(r.lines.length === 0);
+  logLines = r.lines;
+  logSearch.disabled = false;
+  renderActivity();
+}
+const logSearch = $('#logSearch');
+let logLines = [];
+logSearch.oninput = () => renderActivity(true);
+function renderActivity(reset = false) {
+  const query = logSearch.value.trim().toLowerCase();
+  const lines = query ? logLines.filter(line => line.toLowerCase().includes(query)) : logLines;
+  const next = lines.join('\\n') || (query ? 'No matching activity. Clear the search to see all entries.' : 'No activity yet.');
+  logBox.dataset.empty = String(!lines.length);
   if (logBox.textContent !== next) {
-    const follow = atLatestLog();
+    const follow = reset || atLatestLog();
     const position = logBox.scrollTop;
     logBox.textContent = next;
     logBox.scrollTop = follow ? logBox.scrollHeight : position;
@@ -2382,6 +2455,10 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .settings-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
 .settings-nav{position:sticky;top:83px;display:grid;gap:5px}
 .settings-section-picker{display:none}
+.setup-steps{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+.setup-steps a{display:inline-flex;align-items:center;min-height:36px;font-weight:600;color:var(--txt)}
+.setup-steps a:hover{text-decoration:underline}
+#setupNext{margin-left:auto;padding:6px 12px;border-radius:var(--r);background:var(--accent-bg);color:var(--accent)}
 .step{scroll-margin-top:200px}
 .hint{color:var(--muted);margin:6px 0 16px}
 .step{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
@@ -2627,6 +2704,11 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
         <div class=row><label for=yt_privacy>Privacy</label><select id=yt_privacy><option>unlisted</option><option>private</option><option>public</option></select></div>
       </details>
   </section>
+  <nav class=setup-steps id=setupSteps aria-label="Setup steps" hidden>
+    <a id=setupPrevious hidden>Back</a>
+    <span id=setupProgress aria-live=polite></span>
+    <a id=setupNext hidden></a>
+  </nav>
   </div>
   </div>
   <div class=settings-actions id=settingsActions>
@@ -2770,6 +2852,24 @@ finder.closest('[role="search"]').addEventListener('keydown', event => {
 });
 const settingsSection = $('#settingsSection');
 let advancedSetupVisible = false;
+function syncSetupSteps() {
+  $('#setupSteps').hidden = !firstRun;
+  if (!firstRun) return;
+  const index = settingsSection.selectedIndex;
+  const options = settingsSection.options;
+  $('#setupProgress').textContent = 'Step ' + (index + 1) + ' of ' + options.length;
+  const previous = $('#setupPrevious'), next = $('#setupNext');
+  previous.hidden = index <= 0;
+  next.hidden = index >= options.length - 1;
+  if (!previous.hidden) {
+    previous.href = '#' + options[index - 1].value;
+    previous.setAttribute('aria-label', 'Back to ' + options[index - 1].text);
+  }
+  if (!next.hidden) {
+    next.href = '#' + options[index + 1].value;
+    next.textContent = 'Next · ' + options[index + 1].text;
+  }
+}
 function syncSetupNavigation() {
   const guided = firstRun && !advancedSetupVisible;
   const currentSection = settingsSection.value;
@@ -2786,6 +2886,7 @@ function syncSetupNavigation() {
   settingsSection.replaceChildren(...options);
   if (options.some(option => option.value === currentSection)) settingsSection.value = currentSection;
   else settingsSection.selectedIndex = 0;
+  syncSetupSteps();
 }
 syncSetupNavigation();
 $('#moreSetupSettings').onclick = () => {
@@ -2807,6 +2908,7 @@ function showSettingsSection(section) {
     syncSetupNavigation();
   }
   settingsSection.value = section;
+  syncSetupSteps();
   for (const panel of panels) panel.hidden = panel.id !== section;
   for (const link of links) {
     if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
@@ -2824,6 +2926,11 @@ function showSettingsSection(section) {
 window.addEventListener('hashchange', () => {
   const section = location.hash.slice(1);
   showSettingsSection(section);
+  if (firstRun && section !== 'reconnect') {
+    const heading = $('[data-settings-panel]:not([hidden]) h2');
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+  }
   if (section !== 'reconnect') window.scrollTo(0, 0);
 });
 function message(id, text, type = '') {
@@ -2969,12 +3076,16 @@ function readSettings() {
   };
 }
 function hasChanges() {
-  return Boolean(savedSettings) && JSON.stringify(readSettings()) !== JSON.stringify(savedSettings);
+  return Boolean(savedSettings) && (missingReplayShortcut() ||
+    JSON.stringify(readSettings()) !== JSON.stringify(savedSettings));
+}
+function missingReplayShortcut() {
+  return $('#enableReplayHotkey').checked && !$('#replay_hotkey').value;
 }
 function renderSettings(status, type) {
   const obs = $('#rec_backend').value === 'obs';
   const replayShortcutEnabled = $('#enableReplayHotkey').checked;
-  const replayShortcutMissing = replayShortcutEnabled && !$('#replay_hotkey').value;
+  const replayShortcutMissing = missingReplayShortcut();
   $('#replay_hotkey').disabled = !replayShortcutEnabled;
   $('#clearHotkey').hidden = !replayShortcutEnabled || !$('#replay_hotkey').value;
   updateConnectButton();
@@ -3056,6 +3167,7 @@ function renderSettings(status, type) {
   $('#discardBtn').hidden = !dirty;
   $('#discardBtn').disabled = settingsBusy;
   if (status !== undefined) message('#saveOut', status, type);
+  else if (replayShortcutMissing) message('#saveOut', 'Choose a shortcut in Recording or turn it off.', 'err');
   else if (dirty) message('#saveOut', 'Unsaved changes');
   else message('#saveOut', firstRun ? 'Ready to finish setup' : '');
 }
@@ -3071,6 +3183,9 @@ async function save() {
   if (!savedSettings) {
     message('#saveOut', 'Load settings before saving changes.', 'err');
     return false;
+  }
+  if (missingReplayShortcut()) {
+    return showInvalidSetting($('#replay_hotkey'), 'Choose a shortcut or turn manual replay shortcuts off.');
   }
   const snapshot = readSettings();
   const obs = snapshot.recording.backend === 'obs';
@@ -3110,7 +3225,8 @@ function runSettings(button, label, action) {
   settingsBusy = true;
   return busy(button, label, action).finally(() => {
     settingsBusy = false;
-    $('#finishBtn').disabled = !savedSettings || (!firstRun && !hasChanges());
+    $('#finishBtn').disabled = !savedSettings || missingReplayShortcut() ||
+      (!firstRun && !hasChanges());
     $('#discardBtn').disabled = false;
   });
 }

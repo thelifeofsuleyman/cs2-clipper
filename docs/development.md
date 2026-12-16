@@ -33,6 +33,19 @@ Windows 11 SDK, and writes the helper to `packaging/vendor/`.
 The unit tests use isolated app data and can run without CS2 or OBS. Montage
 integration tests need FFmpeg on `PATH` or in `packaging/vendor/` on Windows.
 
+### Browser checks
+
+Run the optional Chromium suite after changing the dashboard or setup flow.
+It starts a temporary local server with sample clip records, checks navigation
+and layout at several window widths, and closes the server when finished.
+It does not start a recorder or verify media playback.
+
+~~~powershell
+.\.venv\Scripts\python.exe -m pip install playwright
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -m pytest tests/ui_browser.py
+~~~
+
 ## Repository layout
 
 | Path | Purpose |

@@ -1,0 +1,166 @@
+"""Optional Chromium checks. Run python -m pytest tests/ui_browser.py with Playwright installed."""
+import time
+from threading import Thread
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+from werkzeug.serving import make_server
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as pw:
+        chromium = pw.chromium.launch()
+        yield chromium
+        chromium.close()
+
+
+@pytest.fixture
+def ui(browser, app_client, data_dir, request):
+    from aegis.clips import Clip
+    client, cfg, catalog, _ = app_client
+    cfg.set("first_run", False)
+    cfg.set("update.auto_check", False)
+    width, clip_count = request.param
+    for i in range(clip_count):
+        path = data_dir / f"sample{i}.mp4"
+        path.touch()
+        catalog.add(Clip(id=f"sample{i}", path=str(path), created=time.time()-i,
+                         title=f"Retake {i}", map_name="de_mirage", kills=i+1,
+                         round_n=i+1, match_id="match", match_mode="competitive",
+                         favorite=i == 1, collections=["Practice"] if i < 2 else []))
+    server = make_server("127.0.0.1", 0, client.application, threaded=True)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    page = browser.new_page(base_url=f"http://127.0.0.1:{server.server_port}",
+                            viewport={"width": width, "height": 720})
+    page.set_default_timeout(3000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/api/logs", lambda route: route.fulfill(json={"lines": ["Buffer ready", "Audio connected"]}))
+    try:
+        yield page, cfg
+        assert not errors
+    finally:
+        page.close()
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def check_width(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
+
+
+@pytest.mark.parametrize("ui", [(390, 4), (800, 4), (1440, 4)], indirect=True)
+def test_library(ui):
+    page, _ = ui
+    page.goto("/")
+    find = page.locator
+    cards = find("#clipGrid .card")
+    expect(cards).to_have_count(4)
+    check_width(page)
+    find("#openDeleted").click()
+    expect(find("#deletedDialog")).to_be_visible()
+    find("#closeDeleted").click()
+    find("#clipSearch").fill("Retake")
+    find("#libraryRefine summary").click()
+    find("#clipFilter").select_option("multi")
+    expect(cards).to_have_count(3)
+    find("#clipSort").select_option("kills")
+    expect(cards.first).to_contain_text("Retake 3")
+    find("#resetRefine").click()
+    expect(cards).to_have_count(4)
+    expect(find("#clipSearch")).to_have_value("Retake")
+    find("#clearClipFilters").click()
+    find("#libraryRefine summary").click()
+    find("#clipFilter").press("Escape")
+    expect(find("#libraryRefine summary")).to_be_focused()
+    find("#clipSearch").fill("no-results-expected")
+    find("[data-clear-filters]").click()
+    expect(cards).to_have_count(4)
+    for tab, count in [("matches", 4), ("collections", 2), ("favorites", 1), ("logs", 0)]:
+        button = find(f'[data-tab="{tab}"]')
+        button.click()
+        expect(button).to_have_attribute("aria-current", "page")
+        if count:
+            expect(cards).to_have_count(count)
+        if tab == "matches":
+            cards.first.locator(".card-more summary").click()
+            check_width(page)
+            cards.first.locator("[data-collection]").click()
+            expect(find("#collectionDialog")).to_be_visible()
+            find("#closeCollection").click()
+            cards.first.locator("[data-share]").click()
+            expect(find("#shareDialog")).to_be_visible()
+            find("#closeShare").click()
+            rounds = find(".match-round")
+            expect(rounds).to_have_count(4)
+            if page.viewport_size["width"] >= 1440:
+                assert rounds.nth(2).bounding_box()["y"] == rounds.first.bounding_box()["y"]
+        check_width(page)
+    find("#logSearch").fill("AUDIO")
+    expect(find("#logBox")).to_have_text("Audio connected")
+    find("#logSearch").fill("missing")
+    expect(find("#logBox")).to_contain_text("No matching")
+    find("#logSearch").fill("")
+    expect(find("#logBox")).to_contain_text("Buffer ready")
+    find("#appHealth summary").click()
+    check_width(page)
+    find("#mainNav a").click()
+    expect(find("#backToLibrary")).to_contain_text("Activity")
+    find("#backToLibrary").click()
+    expect(find("#pageTitle")).to_have_text("Activity")
+
+
+@pytest.mark.parametrize("ui", [(390, 4), (800, 4), (1440, 4)], indirect=True)
+def test_settings(ui):
+    page, cfg = ui
+    find = page.locator
+    page.goto("/setup")
+    expect(find("#backToLibrary")).to_be_visible()
+    expect(find("#setupSteps")).to_be_hidden()
+    for section in ["connection", "recording", "highlights", "storage", "sharing", "capture-test"]:
+        if find("#settingsSection").is_visible():
+            find("#settingsSection").select_option(section)
+        else:
+            find(f'#settingsNav a[href="#{section}"]').click()
+        expect(find(f"#{section}")).to_be_visible()
+        check_width(page)
+        if section == "recording":
+            find("#enableReplayHotkey").check()
+            expect(find("#finishBtn")).to_be_disabled()
+            expect(find("#saveOut")).to_be_visible()
+            find("#replay_hotkey").press("Control+Alt+F9")
+            expect(find("#finishBtn")).to_be_enabled()
+            find("#enableReplayHotkey").uncheck()
+    cfg.set("first_run", True)
+    page.goto("/setup")
+    expect(find("#setupProgress")).to_have_text("Step 1 of 4")
+    for section in ["recording", "highlights", "capture-test"]:
+        find("#setupNext").click()
+        expect(find(f"#{section}")).to_be_visible()
+        check_width(page)
+    find("#setupPrevious").click()
+    find("#moreSetupSettings").click()
+    expect(find("#setupProgress")).to_have_text("Step 3 of 6")
+    find("#setupNext").click()
+    expect(find("#storage")).to_be_visible()
+    find("#moreSetupSettings").click()
+    expect(find("#connection")).to_be_visible()
+    expect(find("#setupProgress")).to_have_text("Step 1 of 4")
+
+
+@pytest.mark.parametrize("ui", [(320, 0), (1024, 0)], indirect=True)
+def test_empty_library(ui):
+    page, _ = ui
+    page.goto("/")
+    find = page.locator
+    expect(find("#clipGrid .empty")).to_be_visible()
+    for tab in ["matches", "favorites", "collections"]:
+        find(f'[data-tab="{tab}"]').click()
+        expect(find("#clipSearchBox")).to_be_hidden()
+        expect(find("#libraryRefine")).to_be_hidden()
+        check_width(page)
+        find("[data-open-library]").click()
+        expect(find("#pageTitle")).to_have_text("Clip library")

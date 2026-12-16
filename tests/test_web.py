@@ -194,10 +194,10 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "thumb-placeholder" in html and "fallbackPreview" in html
     assert "No matches yet" in html
     assert "const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');" in html
-    assert ".match-group{grid-column:1/-1;justify-self:start;width:fit-content;max-width:min(100%,1240px)" in html
-    assert ".match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start;gap:10px" in html
-    assert ".match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start" in html
-    assert ".match-round .card{display:grid;grid-template-columns:100px minmax(0,1fr);max-width:360px" in html
+    assert 'id=logSearch' in html and 'aria-controls=logBox' in html
+    assert 'id=setupSteps' in client.get("/setup").get_data(as_text=True)
+    assert 'id=resetRefine' in html
+    assert '.match-rounds{display:grid;' in html
     assert "'<div class=match-rounds>' + sections.join('') + '</div>'" in html
     assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
     assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html
