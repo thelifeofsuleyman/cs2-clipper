@@ -24,12 +24,16 @@
       <h1>CS2 clips, <span>saved locally.</span></h1>
       <p class="intro">Capture kills automatically or save the last play with a hotkey. Find, trim, and export your clips from a library on your PC.</p>
       <div class="downloads">
-        <a class="button" href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest">Download for Windows</a>
+        <a class="button" href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest">Latest release and downloads</a>
       </div>
-      <p class="trust-note"><strong>Open source · Local clip storage · Sharing is opt-in</strong><br>
-        Releases are unsigned, so Windows may show a publisher or reputation warning.
-        <a href="https://github.com/thelifeofsuleyman/cs2-clipper">Review the source and build workflow</a>;
-        releases include a SHA-256 checksum file.</p>
+      <div class="trust-note" aria-label="Privacy and download information">
+        <p class="trust-points"><strong>Open source</strong><span>Local clip library</span><span>Sharing is configurable</span></p>
+        <p class="trust-warning"><strong>Windows may show an unknown-publisher warning.</strong> The release is not code-signed.</p>
+        <p>Releases include a SHA-256 checksum. It lets you compare the downloaded file with the checksum published beside it; it does not independently verify who built the file.</p>
+        <p class="trust-links"><a href="https://github.com/thelifeofsuleyman/cs2-clipper">Source code</a>
+          <a href="https://github.com/thelifeofsuleyman/cs2-clipper/blob/main/.github/workflows/release.yml">Windows build workflow</a>
+          <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest">Releases and checksums</a></p>
+      </div>
       <p class="muted">Installer and portable ZIP available on GitHub. Previously called Aegis Clipper.</p>
     </div>
     <figure class="product">
@@ -68,7 +72,7 @@
   <section id="install">
     <h2>Record your first clip</h2>
     <ol class="steps">
-      <li><h3>Install on Windows</h3><p>Download the setup file from the latest GitHub release and run it. For the portable build, extract the ZIP and run the app inside it. Releases are unsigned.</p></li>
+      <li><h3>Choose a Windows download</h3><p>Use the <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-Setup.exe">installer</a> for Start menu and startup options, or the <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-portable.zip">portable ZIP</a> to run without installing. <a href="https://github.com/thelifeofsuleyman/cs2-clipper/blob/main/README.md#trust-privacy-and-windows-warnings">Read the Windows warning and checksum guide.</a></p></li>
       <li><h3>Finish setup</h3><p>RoundLatch connects CS2 during first-time setup. If the app says the integration is installed, just launch CS2; otherwise open <strong>Settings → Connect CS2</strong> and follow the prompt. Restart CS2 if it was already open.</p></li>
       <li><h3>Make a test clip</h3><p>In a match, wait for <strong>Replay buffer ready</strong>, then save a replay. Play it back to check the picture and sound. On Windows 11, choose <strong>CS2 only</strong> in Recording to capture game audio without desktop sounds.</p></li>
     </ol>
@@ -119,6 +123,6 @@
     <a href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml">Report a recording problem</a>
   </section>
 </main>
-<footer class="wrap foot"><span>RoundLatch</span><a href="https://github.com/thelifeofsuleyman/cs2-clipper">Source on GitHub</a></footer>
+<footer class="wrap foot"><span>RoundLatch</span><nav aria-label="Project links"><a href="https://github.com/thelifeofsuleyman/cs2-clipper">Source code</a><a href="https://github.com/thelifeofsuleyman/cs2-clipper/deployments">Website deployment</a><a href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new">Help and feedback</a></nav></footer>
 </body>
 </html>

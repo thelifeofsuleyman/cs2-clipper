@@ -1,4 +1,5 @@
 name: Publish website
+run-name: Publish RoundLatch website (${{ github.ref_name }})
 
 on:
   workflow_dispatch:
@@ -17,6 +18,7 @@ concurrency:
 
 jobs:
   build:
+    name: Build static site
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -29,14 +31,71 @@ jobs:
           path: site
 
   deploy:
+    name: Publish live site
     needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
+      deployments: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         id: deployment
+      - name: Summarize the live website
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "## RoundLatch website is live"
+            echo
+            echo "- **Public site:** [$PAGE_URL]($PAGE_URL)"
+            echo "- **Published from:** \`site/\` on \`main\` at \`${SOURCE_SHA:0:7}\`."
+            echo "- **Deployment record:** This run is listed in the repository's Deployments tab under \`github-pages\`."
+            echo "- **Automatic updates:** Push changes to \`site/**\` or this workflow on \`main\`."
+            echo "- **Manual update:** Actions → Publish website → Run workflow, using \`main\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep only the live website deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          deployments=$(gh api "repos/$GH_REPO/deployments?environment=github-pages&per_page=100")
+          current_id=$(jq -r --arg sha "$SOURCE_SHA" '
+            [.[] | select(.sha == $sha and .ref == "main")] |
+            sort_by(.created_at) | last | .id // empty
+          ' <<< "$deployments")
+          if [[ -z "$current_id" ]]; then
+            echo "Could not find this run's live GitHub Pages deployment." >&2
+            exit 1
+          fi
+          current_state=$(gh api "repos/$GH_REPO/deployments/$current_id/statuses?per_page=1" | jq -r '.[0].state // ""')
+          if [[ "$current_state" != success ]]; then
+            echo "The current GitHub Pages deployment is not successful; keeping deployment history." >&2
+            exit 1
+          fi
+          removed=0
+          while IFS= read -r id; do
+            [[ -z "$id" ]] && continue
+            state=$(gh api "repos/$GH_REPO/deployments/$id/statuses?per_page=1" | jq -r '.[0].state // ""')
+            case "$state" in
+              queued|pending|in_progress) continue ;;
+            esac
+            if [[ "$state" != inactive ]]; then
+              gh api --method POST "repos/$GH_REPO/deployments/$id/statuses" \
+                -f state=inactive \
+                -f description="Replaced by the current RoundLatch website deployment" \
+                -f log_url="$GITHUB_SERVER_URL/$GH_REPO/actions/workflows/pages.yml" > /dev/null
+            fi
+            gh api --method DELETE "repos/$GH_REPO/deployments/$id"
+            removed=$((removed + 1))
+          done < <(jq -r --arg id "$current_id" '.[] | select((.id | tostring) != $id) | .id' <<< "$deployments")
+          {
+            echo
+            echo "## Deployment history cleanup"
+            echo "Kept the live website deployment for \`$SOURCE_SHA\`; removed $removed older deployment record(s)."
+          } >> "$GITHUB_STEP_SUMMARY"

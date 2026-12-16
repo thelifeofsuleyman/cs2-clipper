@@ -1,18 +1,35 @@
-# RoundLatch — local-first CS2 clips for Windows
+# RoundLatch
 
-RoundLatch is an open-source Windows app for saving Counter-Strike 2 highlights
-and manual replays. Review clips by match and round, trim the moment you want,
-and share only when you choose. It was previously released as Aegis Clipper.
+<p align="center">
+  <img src="site/roundlatch.svg" alt="" width="64" height="64">
+</p>
 
-[![Release downloads](https://img.shields.io/github/downloads/thelifeofsuleyman/cs2-clipper/total)](https://github.com/thelifeofsuleyman/cs2-clipper/releases)
+<p align="center"><strong>Automatic CS2 highlights and manual replays for Windows.</strong><br>
+Review clips by match and round, trim the moment, and keep your library on your PC.</p>
 
-**[Download for Windows and view release notes](https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest)**
+<p align="center">
+  <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest"><img alt="Download latest release" src="https://img.shields.io/github/v/release/thelifeofsuleyman/cs2-clipper?label=latest%20release"></a>
+  <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/thelifeofsuleyman/cs2-clipper/total?label=downloads"></a>
+  <a href="https://github.com/thelifeofsuleyman/cs2-clipper/actions/workflows/pages.yml"><img alt="Website deployment status" src="https://img.shields.io/github/actions/workflow/status/thelifeofsuleyman/cs2-clipper/pages.yml?branch=main&label=website"></a>
+</p>
 
-The RoundLatch release includes `RoundLatch-Setup.exe` and a portable ZIP.
-The installer adds a Start menu shortcut and can launch RoundLatch when Windows
-starts. To use the portable build, extract the ZIP and run `RoundLatch.exe`.
-Existing Aegis Clipper installations can upgrade in place and keep their
-settings, clip catalog, and recordings.
+<p align="center">
+  <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest"><strong>Get RoundLatch for Windows</strong></a>
+  · <a href="https://thelifeofsuleyman.github.io/cs2-clipper/">Setup guide</a>
+  · <a href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new">Get help</a>
+</p>
+
+![RoundLatch clip library preview](docs/images/roundlatch-library-preview.png)
+
+<p align="center"><em>Interface preview with sample clips; your library shows your own recordings.</em></p>
+
+RoundLatch was previously released as Aegis Clipper. Existing installations can
+upgrade in place and keep their settings, clip catalog, and recordings.
+
+The latest release includes `RoundLatch-Setup.exe`, a portable ZIP, and
+`SHA256SUMS.txt`. The installer adds a Start menu shortcut and can launch the
+app when Windows starts. For the portable version, extract the ZIP and run
+`RoundLatch.exe`.
 
 ## Trust, privacy, and Windows warnings
 
@@ -26,7 +43,9 @@ settings, clip catalog, and recordings.
   independently security-audited.
 - **Download checks:** each release includes `SHA256SUMS.txt`. In PowerShell,
   run `Get-FileHash .\RoundLatch-Setup.exe -Algorithm SHA256` and compare its
-  hash with the installer line in that file.
+  hash with the installer line in that file. This checks that the download
+  matches the checksum published with the release; because both are hosted
+  together, it does not independently verify the file's origin or integrity.
 - **Windows may warn:** because the installer is unsigned, Windows can show an
   unknown-publisher or reputation warning. That warning does not verify whether
   a file is safe. Download only from the official Releases page, review the
@@ -168,17 +187,21 @@ python -m http.server 8765 --bind 127.0.0.1 --directory site
 
 Open `http://127.0.0.1:8765/`.
 
-### Publish the website for free
+### Website and deployment status
 
-1. Push the website changes to the public repository's `main` branch.
-2. In [Settings → Pages](https://github.com/thelifeofsuleyman/cs2-clipper/settings/pages),
-   set **Build and deployment → Source** to **GitHub Actions**.
-3. In **Actions → Publish website**, choose **Run workflow** on `main`.
-   When the deployment succeeds, open the link shown in the workflow or visit
-   [the project site](https://thelifeofsuleyman.github.io/cs2-clipper/).
+The public guide is hosted on GitHub Pages. A change to `site/` or the Pages
+workflow on `main` starts a deployment automatically. The workflow summary
+shows the live URL and source commit; the repository's **Deployments** tab
+shows the published `github-pages` environment.
 
-Changes to `site/` on `main` deploy automatically thereafter. GitHub Pages
-serves the guide and calculator. Windows builds stay in GitHub Releases.
+- [Open the website](https://thelifeofsuleyman.github.io/cs2-clipper/)
+- [See website deployment runs](https://github.com/thelifeofsuleyman/cs2-clipper/actions/workflows/pages.yml)
+- [See the GitHub Deployments tab](https://github.com/thelifeofsuleyman/cs2-clipper/deployments)
+- [Read the Pages workflow](.github/workflows/pages.yml)
+
+To publish manually, open **Actions → Publish website → Run workflow** and
+select `main`. The website is static and does not receive clip files. Windows
+installers remain in [GitHub Releases](https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest).
 
 [Run from source, run the tests, and build a release](docs/development.md).
 Licensed under the [MIT License](LICENSE).

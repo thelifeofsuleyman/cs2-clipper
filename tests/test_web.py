@@ -61,6 +61,14 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
         assert f'<h2>' in section_html[section]
         assert f'id={control}' in section_html[section]
     assert "links.map(link => document.querySelector(link.hash + '[data-settings-panel]'))" in html
+    assert '<button class=ghost id=moreSetupSettings type=button aria-expanded=false aria-controls="settingsNav settingsSearch" hidden>More settings</button>' in html
+    assert "let advancedSetupVisible = false;" in html
+    assert "const guided = firstRun && !advancedSetupVisible;" in html
+    assert "$('.settings-search').hidden = guided;" in html
+    assert "if (options.some(option => option.value === currentSection)) settingsSection.value = currentSection;" in html
+    assert "$('#moreSetupSettings').setAttribute('aria-expanded', String(advancedSetupVisible));" in html
+    assert "history.replaceState(null, '', '#connection');" in html
+    assert "if (firstRun && ['storage', 'sharing'].includes(section) && !advancedSetupVisible)" in html
     assert "$('#enableReplayHotkey').checked = Boolean($('#replay_hotkey').value);" in html
     assert "hotkeys:{replay:$('#enableReplayHotkey').checked ? $('#replay_hotkey').value : ''}" in html
     assert "$('#finishBtn').disabled = settingsBusy || replayShortcutMissing || (!firstRun && !dirty);" in html
@@ -110,10 +118,30 @@ def test_install_site_matches_first_run_connection_flow():
     assert "Replay controls appear when capture is ready." in html
     assert "library-preview.png" not in html
     assert 'class="trust-note"' in html
-    assert "Open source · Local clip storage · Sharing is opt-in" in html
-    assert "publisher or reputation warning" in html and "SHA-256 checksum file" in html
+    assert "Local clip library" in html and "Sharing is configurable" in html
+    assert "unknown-publisher warning" in html and "SHA-256 checksum" in html
+    assert "Windows build workflow" in html and "Releases and checksums" in html
+    assert "Latest release and downloads" in html
+    assert "https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-Setup.exe" in html
+    assert "https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-portable.zip" in html
+    assert 'href="https://github.com/thelifeofsuleyman/cs2-clipper/deployments">Website deployment' in html
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    preview = Path(__file__).resolve().parents[1] / "docs" / "images" / "roundlatch-library-preview.png"
+    assert preview.is_file()
+    assert "![RoundLatch clip library preview](docs/images/roundlatch-library-preview.png)" in readme
+    assert "does not independently verify the file's origin or integrity" in readme
+    assert "automatic sharing is a separate setting" in readme
     release_workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "sha256sum RoundLatch-Setup.exe RoundLatch-portable.zip > SHA256SUMS.txt" in release_workflow
+    assert "Keep only the newest version tag" in release_workflow
+    assert 'repos/$GH_REPO/git/refs/tags/$tag' in release_workflow
+    pages_workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "Summarize the live website" in pages_workflow
+    assert "## RoundLatch website is live" in pages_workflow
+    assert "Published from:" in pages_workflow and "Deployment record:" in pages_workflow
+    assert "Manual update:" in pages_workflow
+    assert "Keep only the live website deployment" in pages_workflow
+    assert "deployments: write" in pages_workflow
 
 
 def test_dashboard_tabs_have_clip_and_activity_views(app_client):
@@ -165,9 +193,9 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "No matches yet" in html
     assert "const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');" in html
     assert ".match-group{grid-column:1/-1;justify-self:start;width:fit-content;max-width:min(100%,1240px)" in html
-    assert ".match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),460px));justify-content:start" in html
-    assert ".match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),400px));justify-content:start" in html
-    assert ".match-round .card{display:grid;grid-template-columns:112px minmax(0,1fr);max-width:400px" in html
+    assert ".match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start;gap:10px" in html
+    assert ".match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start" in html
+    assert ".match-round .card{display:grid;grid-template-columns:100px minmax(0,1fr);max-width:360px" in html
     assert "'<div class=match-rounds>' + sections.join('') + '</div>'" in html
     assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
     assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html

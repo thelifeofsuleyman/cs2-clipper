@@ -203,11 +203,11 @@ dialog::backdrop{background:#000a}
   border-radius:var(--r2);background:var(--panel)}
 .match-group summary{padding:16px;cursor:pointer;overflow-wrap:anywhere}
 .match-group summary span{color:var(--muted);font-size:13px}
-.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),460px));justify-content:start;gap:12px;padding:0 12px 12px}
+.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start;gap:10px;padding:0 12px 12px}
 .match-round{min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:#14171c}
 .match-round h3{margin:0 0 8px;font-size:14px;color:var(--muted)}
-.match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),400px));justify-content:start;gap:10px}
-.match-round .card{display:grid;grid-template-columns:112px minmax(0,1fr);max-width:400px;min-width:0}
+.match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),360px));justify-content:start;gap:10px}
+.match-round .card{display:grid;grid-template-columns:100px minmax(0,1fr);max-width:360px;min-width:0}
 .match-round .card .thumb{aspect-ratio:16/10;align-self:start}
 .match-round .card .body{min-width:0;padding:8px 10px;gap:5px}
 .match-round .card .title{font-size:13px}
@@ -2435,19 +2435,20 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 <header class=topbar>
   <div class=brand>%BRAND_LOGO% <span>RoundLatch</span></div>
   <div class=settings-controls>
+    <button class=ghost id=moreSetupSettings type=button aria-expanded=false aria-controls="settingsNav settingsSearch" hidden>More settings</button>
     <div class=settings-section-picker><select id=settingsSection aria-label="Settings section"></select></div>
     <a class=settings-link id=backToLibrary href="/" hidden>Back to library</a>
   </div>
 </header>
 <main class=wizard>
   <header class=page-heading><h1 id=settingsTitle tabindex="-1">Settings</h1></header>
-  <div class=settings-search role=search>
+  <div class=settings-search id=settingsSearch role=search>
     <input type=search id=findSetting placeholder="Find a setting"
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
     <div id=settingResults aria-live=polite></div>
   </div>
   <div class=settings-layout>
-  <nav class=settings-nav aria-label="Settings sections">
+  <nav class=settings-nav id=settingsNav aria-label="Settings sections">
     <a class=rail-item href="#connection">Connect CS2</a>
     <a class=rail-item href="#recording">Recording</a>
     <a class=rail-item href="#highlights">Highlights</a>
@@ -2474,7 +2475,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=row><label for=rec_backend>Recorder</label><select id=rec_backend>
       <option value=builtin>Built-in</option><option value=obs>OBS Studio</option>
     </select></div>
-    <div class=row><label for=enableReplayHotkey>Enable manual replay shortcut<small>Off by default. When enabled, saves the replay length you choose below.</small></label>
+    <div class=row><label for=enableReplayHotkey>Enable manual replay shortcut<small>Off by default. When enabled, uses the replay length configured for your recorder.</small></label>
       <input type=checkbox id=enableReplayHotkey>
     </div>
     <div class=row><label for=replay_hotkey>Shortcut combination<small>Works while RoundLatch runs in the background.</small></label>
@@ -2768,12 +2769,43 @@ finder.closest('[role="search"]').addEventListener('keydown', event => {
   }
 });
 const settingsSection = $('#settingsSection');
-settingsSection.replaceChildren(...links.map(link => new Option(link.textContent, link.hash.slice(1))));
+let advancedSetupVisible = false;
+function syncSetupNavigation() {
+  const guided = firstRun && !advancedSetupVisible;
+  const currentSection = settingsSection.value;
+  for (const link of links) {
+    const advanced = ['storage', 'sharing'].includes(link.hash.slice(1));
+    link.hidden = guided && advanced;
+  }
+  $('.settings-search').hidden = guided;
+  $('#moreSetupSettings').hidden = !firstRun;
+  $('#moreSetupSettings').setAttribute('aria-expanded', String(advancedSetupVisible));
+  $('#moreSetupSettings').textContent = advancedSetupVisible ? 'Fewer settings' : 'More settings';
+  const options = links.filter(link => !link.hidden)
+    .map(link => new Option(link.textContent, link.hash.slice(1)));
+  settingsSection.replaceChildren(...options);
+  if (options.some(option => option.value === currentSection)) settingsSection.value = currentSection;
+  else settingsSection.selectedIndex = 0;
+}
+syncSetupNavigation();
+$('#moreSetupSettings').onclick = () => {
+  const activeSection = panels.find(panel => !panel.hidden)?.id || settingsSection.value;
+  advancedSetupVisible = !advancedSetupVisible;
+  syncSetupNavigation();
+  if (!advancedSetupVisible && ['storage', 'sharing'].includes(activeSection)) {
+    history.replaceState(null, '', '#connection');
+    showSettingsSection('connection');
+  }
+};
 settingsSection.onchange = () => { location.hash = settingsSection.value; };
 function showSettingsSection(section) {
   const reconnect = section === 'reconnect';
   if (reconnect) section = 'storage';
   if (!panels.some(panel => panel.id === section)) section = firstRun ? 'connection' : 'recording';
+  if (firstRun && ['storage', 'sharing'].includes(section) && !advancedSetupVisible) {
+    advancedSetupVisible = true;
+    syncSetupNavigation();
+  }
   settingsSection.value = section;
   for (const panel of panels) panel.hidden = panel.id !== section;
   for (const link of links) {
@@ -2849,6 +2881,8 @@ async function loadExisting() {
   const r = c.recording || {}, o = c.obs || {}, e = c.engine || {}, u = c.uploads || {};
   const tg = u.telegram || {}, dc = u.discord || {}, yt = u.youtube || {};
   firstRun = c.first_run;
+  advancedSetupVisible = !firstRun;
+  syncSetupNavigation();
   $('#settingsTitle').textContent = firstRun ? 'Set up RoundLatch' : 'RoundLatch settings';
   $('#backToLibrary').hidden = firstRun;
   $('#reviewDeleted').hidden = firstRun;

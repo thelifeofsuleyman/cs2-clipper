@@ -148,3 +148,20 @@ jobs:
               gh api --method DELETE "repos/$GH_REPO/releases/$id"
             fi
           done <<< "$older"
+      - name: Keep only the newest version tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          older_tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" |
+            jq -r --arg keep "$RELEASE_TAG" '
+              .[] | .ref | sub("^refs/tags/"; "") |
+              select(test("^v[0-9]+(\\.[0-9]+)+$") and . != $keep)
+            ')
+          while IFS= read -r tag; do
+            if [[ -n "$tag" ]]; then
+              gh api --method DELETE "repos/$GH_REPO/git/refs/tags/$tag"
+            fi
+          done <<< "$older_tags"
