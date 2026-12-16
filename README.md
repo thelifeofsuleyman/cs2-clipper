@@ -1,9 +1,8 @@
-# RoundLatch · CS2 clip recorder for Windows
+# RoundLatch — local-first CS2 clips for Windows
 
-RoundLatch records automatic Counter-Strike 2 highlights and manual replays
-on Windows. Clips open in a local library where you can jump to kills, trim
-footage, and prepare copies for sharing. The project previously shipped as
-Aegis Clipper.
+RoundLatch is an open-source Windows app for saving Counter-Strike 2 highlights
+and manual replays. Review clips by match and round, trim the moment you want,
+and share only when you choose. It was previously released as Aegis Clipper.
 
 [![Release downloads](https://img.shields.io/github/downloads/thelifeofsuleyman/cs2-clipper/total)](https://github.com/thelifeofsuleyman/cs2-clipper/releases)
 
@@ -14,6 +13,28 @@ The installer adds a Start menu shortcut and can launch RoundLatch when Windows
 starts. To use the portable build, extract the ZIP and run `RoundLatch.exe`.
 Existing Aegis Clipper installations can upgrade in place and keep their
 settings, clip catalog, and recordings.
+
+## Trust, privacy, and Windows warnings
+
+- **Local by default:** clips are saved on your PC in the folder shown under
+  **Settings → Storage**. RoundLatch does not upload your videos unless you
+  configure a sharing destination; automatic sharing is a separate setting.
+- **You control diagnostics:** optional app-health counts stay on this PC until
+  you copy and share them. Reports contain usage counts and timings, not videos.
+- **Public project:** the source code and Windows release workflow are available
+  in this repository. Releases are currently unsigned and have not been
+  independently security-audited.
+- **Download checks:** each release includes `SHA256SUMS.txt`. In PowerShell,
+  run `Get-FileHash .\RoundLatch-Setup.exe -Algorithm SHA256` and compare its
+  hash with the installer line in that file.
+- **Windows may warn:** because the installer is unsigned, Windows can show an
+  unknown-publisher or reputation warning. That warning does not verify whether
+  a file is safe. Download only from the official Releases page, review the
+  source, build workflow, and checksum if you need to assess it, and do not
+  continue if you are unsure.
+
+RoundLatch is community-maintained. To help, report a reproducible problem or
+suggest a feature through [GitHub Issues](https://github.com/thelifeofsuleyman/cs2-clipper/issues).
 
 ## Record your first highlight
 
@@ -47,10 +68,10 @@ tray icon reopens the library.
 Automatic highlights keep the moments around each kill and cut longer gaps
 between them. **Save replay** saves a continuous window of the configured length.
 Automatic highlights skip Deathmatch by default. Change the mode filter in
-**Settings → Highlights**, or turn them off for manual replays only. Kills by
-the person you are spectating don't trigger a clip. Set a global replay shortcut
-under **Settings → Recording** to save a replay during a match. The tray and
-dashboard confirm the save or show why it failed.
+**Settings → Highlights**, or turn them off for manual replays only. The manual
+replay shortcut is off by default; enable it in **Settings → Recording**, choose
+a key combination, and set the replay length. The tray and dashboard confirm
+the save or show why it failed.
 
 Use **Clip limits by match mode** to disable Premier, Competitive, or
 Deathmatch highlights individually, or keep a set number of highest-kill
@@ -134,8 +155,7 @@ local diagnostics report to share these counts.
 Replay the same CS2 demo section with capture on and off to compare gameplay
 FPS on your own PC. See the [benchmark method](docs/development.md#cs2-demo-benchmark).
 
-Existing installs can use **Check for updates** in the dashboard. The installer
-is currently unsigned, so Windows may display a publisher warning.
+Existing installs can use **Check for updates** in the dashboard.
 
 ## Development
 

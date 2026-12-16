@@ -51,7 +51,7 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
     }
     section_controls = {
         "connection": "connectBtn",
-        "recording": "replay_hotkey",
+        "recording": "enableReplayHotkey",
         "highlights": "highlight_modes",
         "storage": "clips_dir",
         "sharing": "tg_en",
@@ -61,7 +61,10 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
         assert f'<h2>' in section_html[section]
         assert f'id={control}' in section_html[section]
     assert "links.map(link => document.querySelector(link.hash + '[data-settings-panel]'))" in html
-    assert "$('#clearHotkey').hidden = !$('#replay_hotkey').value" in html
+    assert "$('#enableReplayHotkey').checked = Boolean($('#replay_hotkey').value);" in html
+    assert "hotkeys:{replay:$('#enableReplayHotkey').checked ? $('#replay_hotkey').value : ''}" in html
+    assert "$('#finishBtn').disabled = settingsBusy || replayShortcutMissing || (!firstRun && !dirty);" in html
+    assert "$('#enableReplayHotkey').onchange = () =>" in html
     assert "Set to 2 to skip solo kills." in html
     assert "Time between kills" in html
     assert "Start a new clip after this many seconds without a kill." in html
@@ -73,6 +76,9 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
     assert "(firstRun && Boolean(detectedCfgDir) && currentInstall)" in html
     assert "Launch CS2 to start sending game updates to RoundLatch." in html
     assert "Connect CS2 to install the game update file." in html
+    assert '<section class=project-card aria-labelledby=projectTitle>' in html
+    assert 'About RoundLatch' in html and 'Clips stay on this computer unless you choose a sharing destination in Settings.' in html
+    assert 'Report a problem or suggest an idea' in html
     assert "Choose a custom CS2 cfg folder to set up the connection." in html
     assert "$('#backToLibrary').textContent = 'Back to ' + returnTitles[returnTab]" in html
     assert "$('#returnAfterReconnect').textContent = $('#backToLibrary').textContent.replace(/^Back/, 'Return')" in html
@@ -103,6 +109,11 @@ def test_install_site_matches_first_run_connection_flow():
     assert "3 clips · 24 MB" not in html
     assert "Replay controls appear when capture is ready." in html
     assert "library-preview.png" not in html
+    assert 'class="trust-note"' in html
+    assert "Open source · Local clip storage · Sharing is opt-in" in html
+    assert "publisher or reputation warning" in html and "SHA-256 checksum file" in html
+    release_workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "sha256sum RoundLatch-Setup.exe RoundLatch-portable.zip > SHA256SUMS.txt" in release_workflow
 
 
 def test_dashboard_tabs_have_clip_and_activity_views(app_client):
@@ -134,7 +145,12 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "chooser.options.length ? 'No clips in this collection yet' : 'No collections yet'" in html
     assert "Add clips to this collection from your clip library." in html
     assert "Edit collections to create your first collection." in html
-    assert "Select results for export" in html and "Select collection for export" in html
+    assert "Select all results for export" in html and "Select all collection clips" in html
+    assert "toggleClipSelection.textContent = show ? 'Done selecting' : 'Select clips';" in html
+    assert '<details class=library-refine id=libraryRefine hidden><summary>Filter &amp; sort</summary>' in html
+    assert "$('#libraryRefine').hidden = $('#clipFilter').hidden && $('#clipSort').hidden;" in html
+    assert ".search:focus-within{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(148,188,255,.16)}" in html
+    assert ".search input:focus,.search input:focus-visible{border-color:transparent;box-shadow:none;outline:0}" in html
     assert '<p id=batchStatus role=status aria-live=polite hidden></p>' in html
     assert "working:'being prepared', queued:'waiting for a break in CS2', error:'failed'" in html
     assert "progress.length ? 'After-match exports: ' + progress.join(', ') + '.' : ''" in html
@@ -148,6 +164,11 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "thumb-placeholder" in html and "fallbackPreview" in html
     assert "No matches yet" in html
     assert "const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');" in html
+    assert ".match-group{grid-column:1/-1;justify-self:start;width:fit-content;max-width:min(100%,1240px)" in html
+    assert ".match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),460px));justify-content:start" in html
+    assert ".match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),400px));justify-content:start" in html
+    assert ".match-round .card{display:grid;grid-template-columns:112px minmax(0,1fr);max-width:400px" in html
+    assert "'<div class=match-rounds>' + sections.join('') + '</div>'" in html
     assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
     assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html
     assert "label ? ' · ' + escape(label) : ''" in html

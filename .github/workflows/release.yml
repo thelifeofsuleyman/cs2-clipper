@@ -113,7 +113,8 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           test -s RoundLatch-Setup.exe && test -s RoundLatch-portable.zip || exit 1
-          assets=(RoundLatch-Setup.exe RoundLatch-portable.zip)
+          sha256sum RoundLatch-Setup.exe RoundLatch-portable.zip > SHA256SUMS.txt
+          assets=(RoundLatch-Setup.exe RoundLatch-portable.zip SHA256SUMS.txt)
           if [[ "$RELEASE_TAG" == v2.1.27 ]]; then
             # Old clients look for this asset by its exact name.
             cp RoundLatch-Setup.exe AegisClipper-Setup.exe

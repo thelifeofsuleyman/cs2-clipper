@@ -199,11 +199,19 @@ dialog::backdrop{background:#000a}
 .storage-warning{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;overflow-wrap:anywhere;
   gap:10px;padding:12px 16px;margin:0 0 14px;color:var(--warn);background:var(--panel);
   border:1px solid var(--line);border-radius:var(--r)}
-.match-group{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel)}
+.match-group{grid-column:1/-1;justify-self:start;width:fit-content;max-width:min(100%,1240px);border:1px solid var(--line);
+  border-radius:var(--r2);background:var(--panel)}
 .match-group summary{padding:16px;cursor:pointer;overflow-wrap:anywhere}
 .match-group summary span{color:var(--muted);font-size:13px}
-.match-round{padding:0 16px 16px}
+.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),460px));justify-content:start;gap:12px;padding:0 12px 12px}
+.match-round{min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:#14171c}
 .match-round h3{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),400px));justify-content:start;gap:10px}
+.match-round .card{display:grid;grid-template-columns:112px minmax(0,1fr);max-width:400px;min-width:0}
+.match-round .card .thumb{aspect-ratio:16/10;align-self:start}
+.match-round .card .body{min-width:0;padding:8px 10px;gap:5px}
+.match-round .card .title{font-size:13px}
+.match-round .card .actions{gap:5px;flex-wrap:wrap}
 .batch-actions,.batch-job{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
   gap:8px 14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);
   border-radius:var(--r);margin:8px 0 16px}
@@ -234,10 +242,17 @@ dialog::backdrop{background:#000a}
 .library-count{color:var(--muted);font-size:13px}
 .library-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .library-bar .library-tools{min-width:0;max-width:100%}
+.library-refine{position:relative;margin:0;border:0;min-width:0}
+.library-refine summary{list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);font-weight:500;white-space:nowrap}
+.library-refine summary::-webkit-details-marker{display:none}
+.library-refine[open] summary{border-color:var(--accent2)}
+.library-refine-panel{position:absolute;top:calc(100% + 7px);right:0;z-index:25;display:grid;gap:8px;min-width:200px;
+  max-width:min(260px,85vw);padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
 .search{display:flex;align-items:center;gap:8px;background:#12151b;border:1px solid var(--line);
   border-radius:var(--r);padding-left:11px;color:var(--muted)}
-.search:focus-within{border-color:var(--accent2)}
+.search:focus-within{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(148,188,255,.16)}
 .search input{width:min(210px,45vw);padding:8px 10px 8px 0;background:none;border:0;box-shadow:none}
+.search input:focus,.search input:focus-visible{border-color:transparent;box-shadow:none;outline:0}
 .library-tools select{width:auto;max-width:100%;min-width:0;padding:8px 10px}
 #collectionFilter{max-width:min(100%,28ch);text-overflow:ellipsis}
 #collectionChoices{min-width:0;overflow-wrap:anywhere}
@@ -396,11 +411,15 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       </div>
       <div class=library-tools>
         <label class=search id=clipSearchBox hidden>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
-        <select id=clipFilter aria-label="Filter clips" hidden><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
+        <details class=library-refine id=libraryRefine hidden><summary>Filter &amp; sort</summary>
+          <div class=library-refine-panel>
+            <select id=clipFilter aria-label="Filter clips" hidden><option value=all>All clips</option><option value=multi>Multi-kills (2K+)</option><option value=ace>5K or more</option><option value=manual>Manual replays</option><option value=no-audio>No audio track</option><option value=missing>Missing files</option><option value=test>Test clips</option></select>
+            <select id=clipSort aria-label="Sort clips" hidden><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
+          </div>
+        </details>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button class=ghost id=toggleClipSelection type=button aria-pressed=false hidden>Select clips</button>
-        <button id=selectCollection hidden>Select for export</button>
-        <select id=clipSort aria-label="Sort clips" hidden><option value=newest>Newest first</option><option value=kills>Most kills</option><option value=largest>Largest first</option><option value=oldest>Oldest first</option></select>
+        <button id=selectCollection hidden>Select all clips for export</button>
       </div>
     </div>
     <div class=batch-actions id=batchSelection hidden>
@@ -992,6 +1011,7 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   $('#clipCount').hidden = !hasClips;
   $('#clipFilter').hidden = !hasClips || exportsPage();
   $('#clipSort').hidden = !hasClips || matches;
+  $('#libraryRefine').hidden = $('#clipFilter').hidden && $('#clipSort').hidden;
   chooser.hidden = !collections || !chooser.options.length;
   $('#selectCollection').hidden = !collections || !hasClips;
   const clips = scope.filter(c => {
@@ -1013,7 +1033,7 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   if (collections) {
     const select = $('#selectCollection');
     select.disabled = !clips.some(clip => !clip.missing);
-    select.textContent = query ? 'Select results for export' : 'Select collection for export';
+    select.textContent = query ? 'Select all results for export' : 'Select all collection clips';
     select.onclick = () => selectCollectionClips(clips);
   }
   exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
@@ -1159,7 +1179,7 @@ function renderMatches(grid, clips, more, previous) {
           (round ? 'Round ' + round : 'Clips without a round') + '</h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
       });
-      group.insertAdjacentHTML('beforeend', sections.join(''));
+      group.insertAdjacentHTML('beforeend', '<div class=match-rounds>' + sections.join('') + '</div>');
       for (const card of group.querySelectorAll('.card')) bindCard(card);
       for (const button of group.querySelectorAll('[data-merge-round]')) {
         const key = JSON.stringify([group.dataset.match, Number(button.dataset.mergeRound)]);
@@ -1558,6 +1578,7 @@ const toggleClipSelection = $('#toggleClipSelection');
 function showExportSelection(show) {
   $('#clipGrid').toggleAttribute('data-export-selection', show);
   toggleClipSelection.setAttribute('aria-pressed', String(show));
+  toggleClipSelection.textContent = show ? 'Done selecting' : 'Select clips';
 }
 toggleClipSelection.onclick = () => showExportSelection(toggleClipSelection.getAttribute('aria-pressed') !== 'true');
 
@@ -2392,6 +2413,13 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .settings-actions{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;justify-content:space-between;
   flex-wrap:wrap;padding:12px 14px;margin-top:20px;background:#20242c;border:1px solid var(--line2);border-radius:var(--r2)}
 .settings-actions .foot{margin:0 0 0 auto}
+.project-card{max-width:1010px;margin-top:14px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel)}
+.project-card h2{font-size:16px;margin:0 0 4px}
+.project-card p{margin:0;color:var(--muted);max-width:75ch}
+.project-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.project-links a{display:inline-flex;align-items:center;min-height:34px;padding:6px 11px;border:1px solid var(--line);
+  border-radius:var(--r);color:var(--txt);font-size:13px}
+.project-links a:hover{border-color:var(--line2);background:var(--panel2)}
 details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--txt);font-weight:600;padding:10px 0}
 #testVideo{width:100%;margin-top:12px;border-radius:var(--r);background:#000}
 @media(max-width:720px){
@@ -2446,8 +2474,11 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=row><label for=rec_backend>Recorder</label><select id=rec_backend>
       <option value=builtin>Built-in</option><option value=obs>OBS Studio</option>
     </select></div>
-    <div class=row><label for=replay_hotkey>Save replay shortcut<small>Works while RoundLatch runs in the background.</small></label>
-      <div><div class=input-with-action><input id=replay_hotkey readonly placeholder="Press a shortcut">
+    <div class=row><label for=enableReplayHotkey>Enable manual replay shortcut<small>Off by default. When enabled, saves the replay length you choose below.</small></label>
+      <input type=checkbox id=enableReplayHotkey>
+    </div>
+    <div class=row><label for=replay_hotkey>Shortcut combination<small>Works while RoundLatch runs in the background.</small></label>
+      <div><div class=input-with-action><input id=replay_hotkey readonly disabled placeholder="Choose a shortcut">
       <button class=ghost id=clearHotkey>Clear</button></div>
       <p class=statusline id=hotkeyStatus role=status></p></div>
     </div>
@@ -2603,6 +2634,15 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
       <button class=ghost id=discardBtn hidden>Discard changes</button>
       <button class=primary id=finishBtn disabled>Save settings</button></div>
   </div>
+  <section class=project-card aria-labelledby=projectTitle>
+    <h2 id=projectTitle>About RoundLatch</h2>
+    <p>Open source CS2 capture, built for your PC. Clips stay on this computer unless you choose a sharing destination in Settings.</p>
+    <div class=project-links>
+      <a href="https://thelifeofsuleyman.github.io/cs2-clipper/" target=_blank rel=noopener>Project guide</a>
+      <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases" target=_blank rel=noopener>Releases</a>
+      <a href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new" target=_blank rel=noopener>Report a problem or suggest an idea</a>
+    </div>
+  </section>
 </main>
 %EXIT_DIALOG%
 <div class=toast id=toast role=status></div>
@@ -2825,6 +2865,7 @@ async function loadExisting() {
   }
   $('#clipBudget').value = c.storage?.budget_gib ?? 0;
   $('#replay_hotkey').value = (c.hotkeys || {}).replay || '';
+  $('#enableReplayHotkey').checked = Boolean($('#replay_hotkey').value);
   $('#rec_clip').value = r.clip_seconds ?? 30;
   $('#rec_gate').checked = r.only_when_game_running !== false;
   $('#polish_en').checked = (c.polish || {}).enabled !== false;
@@ -2865,7 +2906,7 @@ function readSettings() {
   const after = $('#highlight_after');
   return {
     storage:{clips_dir:$('#clips_dir').value.trim(), budget_gib:$('#clipBudget').valueAsNumber},
-    hotkeys:{replay:$('#replay_hotkey').value},
+    hotkeys:{replay:$('#enableReplayHotkey').checked ? $('#replay_hotkey').value : ''},
     engine:{debounce_sec:$('#debounce').valueAsNumber, min_kills:$('#minkills').valueAsNumber,
       highlight_modes:$('#highlight_modes').value,
       premier_clip_limit:$('#limit_premier').valueAsNumber,
@@ -2898,7 +2939,10 @@ function hasChanges() {
 }
 function renderSettings(status, type) {
   const obs = $('#rec_backend').value === 'obs';
-  $('#clearHotkey').hidden = !$('#replay_hotkey').value;
+  const replayShortcutEnabled = $('#enableReplayHotkey').checked;
+  const replayShortcutMissing = replayShortcutEnabled && !$('#replay_hotkey').value;
+  $('#replay_hotkey').disabled = !replayShortcutEnabled;
+  $('#clearHotkey').hidden = !replayShortcutEnabled || !$('#replay_hotkey').value;
   updateConnectButton();
   $('#obsClipsFolder').hidden = !obs || Boolean($('#clips_dir').value.trim());
   const gpuOnly = $('#rec_preset').value === 'gpu_only';
@@ -2974,7 +3018,7 @@ function renderSettings(status, type) {
   if (!savedSettings) return;
   const dirty = hasChanges();
   $('#settingsActions').hidden = !firstRun && !dirty && status === undefined;
-  $('#finishBtn').disabled = settingsBusy || (!firstRun && !dirty);
+  $('#finishBtn').disabled = settingsBusy || replayShortcutMissing || (!firstRun && !dirty);
   $('#discardBtn').hidden = !dirty;
   $('#discardBtn').disabled = settingsBusy;
   if (status !== undefined) message('#saveOut', status, type);
@@ -3045,6 +3089,14 @@ async function refreshShortcutStatus() {
     message('#hotkeyStatus', text[state.replay_hotkey] || '', state.replay_hotkey === 'unavailable' ? 'err' : '');
   }
 }
+$('#enableReplayHotkey').onchange = () => {
+  const input = $('#replay_hotkey');
+  message('#hotkeyStatus', $('#enableReplayHotkey').checked
+    ? (input.value ? 'Shortcut will be enabled when you save.' : 'Press a shortcut now to turn manual replay on.')
+    : (input.value ? 'Shortcut will turn off when you save.' : 'Manual replay shortcut is off.'));
+  renderSettings();
+  if ($('#enableReplayHotkey').checked && !input.value) input.focus();
+};
 $('#replay_hotkey').onkeydown = event => {
   const key = /^Digit([0-9])$/.exec(event.code)?.[1] || event.key.toUpperCase();
   if (key === 'TAB' || key === 'ESCAPE') return;
@@ -3061,7 +3113,8 @@ $('#replay_hotkey').onkeydown = event => {
 };
 $('#clearHotkey').onclick = () => {
   $('#replay_hotkey').value = '';
-  message('#hotkeyStatus', '');
+  $('#enableReplayHotkey').checked = false;
+  message('#hotkeyStatus', 'Manual replay shortcut is off.');
   renderSettings();
 };
 const clipFolderPickers = [['#browseClips', '#clips_dir'], ['#browseOldClipFolder', '#oldClipFolder'],
