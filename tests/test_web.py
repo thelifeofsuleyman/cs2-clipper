@@ -210,7 +210,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert ".desktop[data-rail=compact] .rail nav{display:flex;flex:0 0 auto" in html
     assert "@media(max-width:380px)" in html
     assert ".desktop[data-rail=compact] .rail .rail-item{flex-basis:32px;width:32px" in html
-    assert "matchMedia('(min-width: 721px) and (max-width: 820px)')" in html
+    assert "matchMedia('(max-width: 820px)')" in html
 
 
 def test_dashboard_inline_javascript_parses(app_client, tmp_path):

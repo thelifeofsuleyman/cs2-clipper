@@ -639,15 +639,13 @@ function mapLabel(mapId) {
   return name === 'dust2' ? 'Dust II' : name.replace(/\\b[a-z]/g, letter => letter.toUpperCase());
 }
 
-// Between tablet and desktop widths, save space with the compact rail. On
-// phone-sized windows the rail becomes a labeled horizontal menu instead.
-const narrowRail = matchMedia('(min-width: 721px) and (max-width: 820px)');
+// Keep the library visible on small windows. The logo can expand the menu.
+const narrowRail = matchMedia('(max-width: 820px)');
 const railToggle = $('#railToggle');
 let railPreference;
-let railAutoCompact = narrowRail.matches;
 try { railPreference = localStorage.getItem('roundlatchRail'); } catch {}
 function updateRail() {
-  const compact = railAutoCompact || (railPreference ? railPreference === 'compact' : narrowRail.matches);
+  const compact = railPreference ? railPreference === 'compact' : narrowRail.matches;
   $('#desktop').dataset.rail = compact ? 'compact' : 'expanded';
   railToggle.setAttribute('aria-expanded', String(!compact));
   railToggle.title = compact ? 'Expand navigation' : 'Collapse navigation';
@@ -655,14 +653,10 @@ function updateRail() {
 }
 railToggle.onclick = () => {
   railPreference = $('#desktop').dataset.rail === 'compact' ? 'expanded' : 'compact';
-  if (railPreference === 'expanded') railAutoCompact = false;
   try { localStorage.setItem('roundlatchRail', railPreference); } catch {}
   updateRail();
 };
-narrowRail.addEventListener('change', () => {
-  railAutoCompact = narrowRail.matches;
-  updateRail();
-});
+narrowRail.addEventListener('change', updateRail);
 updateRail();
 
 $('.skip-content').onclick = event => {

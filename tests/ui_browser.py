@@ -52,11 +52,19 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
-@pytest.mark.parametrize("ui", [(390, 4), (800, 4), (1440, 4)], indirect=True)
+@pytest.mark.parametrize("ui", [(320, 4), (390, 4), (800, 4), (1440, 4)], indirect=True)
 def test_library(ui):
     page, _ = ui
     page.goto("/")
     find = page.locator
+    if page.viewport_size["width"] == 320:
+        expect(find("#desktop")).to_have_attribute("data-rail", "compact")
+        find("#railToggle").click()
+        expect(find("#desktop")).to_have_attribute("data-rail", "expanded")
+        page.reload()
+        expect(find("#desktop")).to_have_attribute("data-rail", "expanded")
+        find("#railToggle").click()
+        expect(find("#desktop")).to_have_attribute("data-rail", "compact")
     cards = find("#clipGrid .card")
     expect(cards).to_have_count(4)
     check_width(page)
@@ -113,7 +121,7 @@ def test_library(ui):
     expect(find("#pageTitle")).to_have_text("Activity")
 
 
-@pytest.mark.parametrize("ui", [(390, 4), (800, 4), (1440, 4)], indirect=True)
+@pytest.mark.parametrize("ui", [(320, 4), (390, 4), (800, 4), (1440, 4)], indirect=True)
 def test_settings(ui):
     page, cfg = ui
     find = page.locator
