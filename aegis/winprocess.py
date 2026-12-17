@@ -9,6 +9,7 @@ from pathlib import PureWindowsPath
 _TH32CS_SNAPPROCESS = 0x00000002
 _INVALID_HANDLE = ctypes.c_void_p(-1).value
 _ERROR_NO_MORE_FILES = 18
+_MONITOR_DEFAULTTOPRIMARY = 1
 
 
 class _ProcessEntry(ctypes.Structure):
@@ -105,3 +106,21 @@ def foreground_window(executable: str) -> tuple[int, int] | None:
         return None
     finally:
         close(handle)
+
+
+@lru_cache(maxsize=1)
+def _primary_monitor_api():
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    monitor_from_point = user.MonitorFromPoint
+    monitor_from_point.argtypes = (wintypes.POINT, wintypes.DWORD)
+    monitor_from_point.restype = wintypes.HANDLE
+    return monitor_from_point
+
+
+def primary_monitor_handle() -> int:
+    """Return the primary display HMONITOR, independent of monitor enumeration order."""
+    monitor = _primary_monitor_api()(wintypes.POINT(0, 0), _MONITOR_DEFAULTTOPRIMARY)
+    if not monitor:
+        error = getattr(ctypes, "get_last_error", lambda: 0)()
+        raise OSError(error, "Could not identify the primary display")
+    return int(monitor)

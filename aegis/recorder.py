@@ -99,11 +99,14 @@ def capture_candidates(ffmpeg: str, cfg: Config) -> list[tuple[str, str]]:
             return direct
         return direct + [("gfxcapture", encoder) for encoder in choices]
     if preset == "gpu_only":
-        return [("ddagrab-d3d11", encoder) for encoder in choices if encoder in _D3D11_ENCODERS]
+        direct = [encoder for encoder in choices if encoder in _D3D11_ENCODERS]
+        return [("gfxcapture-monitor-d3d11", encoder) for encoder in direct] + [
+            ("ddagrab-d3d11", encoder) for encoder in direct]
     prefer_direct = preset != "light" and (cfg.game_fps_priority() or preset == "source")
     candidates = []
     for method in methods:
         if method == "ddagrab" and prefer_direct:
+            candidates.extend(("gfxcapture-monitor-d3d11", e) for e in choices if e in _D3D11_ENCODERS)
             candidates.extend(("ddagrab-d3d11", e) for e in choices if e in _D3D11_ENCODERS)
         candidates.extend((method, encoder) for encoder in choices)
     return candidates
@@ -151,9 +154,15 @@ def capture_options(cfg: Config, encoder: str) -> tuple[int, int, int, str]:
 
 def capture_video_args(width: int, height: int, fps: int, encoder: str, bitrate: str,
                        method: str, performance: bool, compact: bool = False,
-                       window_handle: int | None = None) -> list[str]:
+                       window_handle: int | None = None,
+                       monitor_handle: int | None = None) -> list[str]:
     args = []
-    if method in ("gfxcapture", "gfxcapture-d3d11"):
+    if method == "gfxcapture-monitor-d3d11":
+        if type(monitor_handle) is not int or monitor_handle <= 0:
+            raise ValueError("Monitor capture needs a valid display handle.")
+        chain = f"gfxcapture=hmonitor={monitor_handle}:max_framerate={fps}:capture_cursor=0"
+        args += ["-filter_complex", chain, "-r", str(fps)]
+    elif method in ("gfxcapture", "gfxcapture-d3d11"):
         if type(window_handle) is not int or window_handle <= 0:
             raise ValueError("Window capture needs the verified game window.")
         chain = (f"gfxcapture=hwnd={window_handle}:max_framerate={fps}:capture_cursor=0:"
@@ -202,6 +211,7 @@ def build_capture_cmd(
     performance: bool = False,
     compact: bool = False,
     window_handle: int | None = None,
+    monitor_handle: int | None = None,
 ) -> list[str]:
     """ffmpeg command for the continuous rolling-buffer capture.
 
@@ -211,9 +221,12 @@ def build_capture_cmd(
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y"]
 
     method = "ddagrab-d3d11" if direct_gpu else ("ddagrab" if use_ddagrab else "gdigrab")
-    if window_handle is not None:
+    if monitor_handle is not None:
+        method = "gfxcapture-monitor-d3d11"
+    elif window_handle is not None:
         method = "gfxcapture-d3d11" if direct_gpu else "gfxcapture"
-    cmd += capture_video_args(width, height, fps, encoder, bitrate, method, performance, compact, window_handle)
+    cmd += capture_video_args(width, height, fps, encoder, bitrate, method, performance, compact,
+                              window_handle, monitor_handle)
     cmd += [
         "-g", str(fps * segment_time),
         "-force_key_frames", f"expr:gte(t,n_forced*{segment_time})",
@@ -569,13 +582,19 @@ class BuiltinRecorder(Recorder):
                           math.ceil(float(self.cfg.get("engine.debounce_sec", 7))) + 2 * seg_time)
         wrap = max(4, math.ceil(buffer_secs / seg_time) + 2)
 
+        monitor_handle = None
+        if method == "gfxcapture-monitor-d3d11":
+            from .winprocess import primary_monitor_handle
+            monitor_handle = primary_monitor_handle()
+            if not monitor_handle:
+                raise ValueError("Windows could not find the primary monitor for capture.")
         cmd = build_capture_cmd(
             ffmpeg, bdir, width=w, height=h, fps=fps, encoder=encoder,
             bitrate=bitrate, segment_time=seg_time, segment_wrap=wrap,
-            use_ddagrab=method != "gdigrab", direct_gpu=method in ("ddagrab-d3d11", "gfxcapture-d3d11"),
+            use_ddagrab=method != "gdigrab", direct_gpu=method in ("ddagrab-d3d11", "gfxcapture-d3d11", "gfxcapture-monitor-d3d11"),
             performance=performance,
             compact=bool(self.cfg.get("recording.compact_video")),
-            window_handle=window_handle,
+            window_handle=window_handle, monitor_handle=monitor_handle,
         )
         self._capture_window = window_handle
         self._method, self._encoder = method, encoder
