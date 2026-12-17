@@ -27,6 +27,7 @@ class AudioBuffer:
         self._meter_at = float("-inf")
         self._peak = 0.0
         self._last_signal = time.monotonic()
+        self._signal_seen = False
 
     def _append(self, start: float, data: bytes, now: float) -> None:
         with self._lock:
@@ -38,6 +39,7 @@ class AudioBuffer:
                     self._meter_at = now
                     if self._peak >= .003:
                         self._last_signal = now
+                        self._signal_seen = True
             while self._samples and self._samples[0][0] < now - self._history:
                 self._samples.popleft()
 
@@ -45,6 +47,12 @@ class AudioBuffer:
         now = time.monotonic()
         with self._lock:
             return self._peak if now - self._meter_at < .4 else 0.0, now - self._last_signal > 4
+
+    def never_had_signal(self, grace_seconds: float = 30) -> bool:
+        """Only warn after startup silence, not quiet play after working audio."""
+        now = time.monotonic()
+        with self._lock:
+            return not self._signal_seen and now - self._last_signal >= grace_seconds
 
     def write(self, spans: list[tuple[float, float]], path: Path) -> None:
         """Write audio for the selected video spans and fill gaps with silence."""

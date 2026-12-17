@@ -853,11 +853,12 @@ class BuiltinRecorder(Recorder):
             if isinstance(speaker, ProcessAudioBuffer):
                 audio = "capturing" if speaker.ready.is_set() else "unavailable" if ready else "waiting"
                 audio_detail = speaker.detail
-        level, quiet = speaker.signal() if isinstance(speaker, AudioBuffer) else (0.0, False)
+        level, _ = speaker.signal() if isinstance(speaker, AudioBuffer) else (0.0, False)
         warning = ("Windows changed the default playback device. Check your audio in Recording settings."
                    if playback_device and ready and playback_device.changed() else "")
-        if not warning and ready and audio == "capturing" and quiet:
-            warning = "No audio signal detected. Play sound in the selected source and check the meter."
+        if (not warning and ready and audio == "capturing" and isinstance(speaker, AudioBuffer)
+                and speaker.never_had_signal()):
+            warning = "No audio detected yet. If game sound is playing, check the source and meter in Recording settings."
         return {"backend": "builtin", "capturing": ready, "encoder": self._encoder, "fps": self._fps,
                 "cpu_encoding": ready and self._encoder == "libx264",
                 "method": self._method, "state": self._stage, "detail": self._detail, "audio": audio,

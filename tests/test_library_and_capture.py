@@ -186,9 +186,24 @@ def test_live_audio_peak_silence_and_device_change(monkeypatch):
     buffer = audio.AudioBuffer(10, 1, 48000)
     buffer._append(1, (16384).to_bytes(2, "little", signed=True), 1)
     assert buffer.signal() == (.5, False)
+    assert not buffer.never_had_signal()
     now[0] += 6
     assert buffer.signal() == (0, True)
+    now[0] += 60
+    assert not buffer.never_had_signal()
     assert tracker.changed()
+
+
+def test_audio_warning_waits_for_initial_signal_grace(monkeypatch):
+    now = [1.0]
+    monkeypatch.setattr(audio, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    buffer = audio.AudioBuffer(10, 1, 48000)
+    now[0] += 29
+    assert not buffer.never_had_signal()
+    now[0] += 1
+    assert buffer.never_had_signal()
+    buffer._append(now[0], (16384).to_bytes(2, "little", signed=True), now[0])
+    assert not buffer.never_had_signal()
 
 
 @pytest.mark.parametrize("source", ["desktop", "cs2"])
