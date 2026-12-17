@@ -158,14 +158,14 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert 'video id=player controls playsinline aria-label="Clip playback"' in html
     assert '<dialog class=video-dialog id=modal aria-labelledby=playerTitle>' in html
     assert "'<button data-share aria-label=\"Share ' + title + '\">Share</button>'" in html
-    assert "c.missing ? 'Unavailable for export: ' + title + ' is missing'" in html
-    assert "(c.missing ? 'Video missing' : 'Select for export')" in html
+    assert "data-batch-select" in html and "' aria-label=\"Select ' + title" in html
     assert "share?.setAttribute('aria-label', 'Share ' + title.dataset.title)" in html
     assert "shareTargetNames = (s.enabled_targets || []).filter(name => name !== 'gallery')" in html
     assert "telegram:'Telegram', discord:'Discord', youtube:'YouTube'" in html
     assert "'Send to ' + destinationNames.join(', ')" in html
     assert "renderShareTargets();" in html
-    assert "batchPick.disabled" in html and "Unavailable for export: ' + title.dataset.title + ' is missing'" in html
+    assert "batchPick.setAttribute('aria-label', 'Select ' + title.dataset.title)" in html
+    assert 'id=trashSelected' in html and 'id=emptyDeleted' in html
     assert "const libraryPage = activePage === 'clips'" in html
     assert "$('#captureArea').hidden = !libraryPage" in html
     assert "$('#capturePanel').hidden = !captureNeedsAttention" in html
@@ -176,7 +176,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "chooser.options.length ? 'No clips in this collection yet' : 'No collections yet'" in html
     assert "Add clips to this collection from your clip library." in html
     assert "Edit collections to create your first collection." in html
-    assert "Select all search results for export" in html and "Select all collection clips for export" in html
+    assert "Select all search results" in html and "Select all collection clips" in html
     assert "toggleClipSelection.textContent = show ? 'Done selecting' : 'Select clips';" in html
     assert '<details class=library-refine id=libraryRefine hidden><summary>Filter &amp; sort</summary>' in html
     assert "$('#libraryRefine').hidden = $('#clipFilter').hidden && $('#clipSort').hidden;" in html
@@ -199,7 +199,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert 'id=setupSteps' in client.get("/setup").get_data(as_text=True)
     assert 'id=resetRefine' in html
     assert '.match-rounds{display:grid;' in html
-    assert "'<div class=match-rounds>' + sections.join('') + '</div>'" in html
+    assert 'data-select-match>Select this match</button>' in html
     assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
     assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html
     assert "label ? ' · ' + escape(label) : ''" in html
@@ -251,7 +251,7 @@ def test_settings_explain_local_sharing_and_low_impact_preset(app_client):
     assert "window.addEventListener('beforeunload', event =>" in setup
     assert "event.returnValue = '';" in setup
     assert "if (allowSettingsLeave || !(hasChanges() || settingsBusy)) return;" in setup
-    assert "renderSettings('Changes discarded.', 'ok');" in setup
+    assert "toast('Changes discarded.');" in setup
     assert "document.querySelector('[data-settings-panel]:not([hidden]) h2')" in setup
     assert "Connection details are saved in RoundLatch settings on this PC." in setup
     assert "Clips stay on this PC. Enable a destination to send clips from RoundLatch." in setup

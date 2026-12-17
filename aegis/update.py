@@ -131,7 +131,8 @@ def _fetch_release(cfg: Config) -> ReleaseCheck:
                 or r.headers.get("X-RateLimit-Remaining") == "0"
                 or r.headers.get("Retry-After")
                 or "rate limit" in (r.text or "").lower()):
-            return ReleaseCheck(error="GitHub rate limit reached.", retry_at=_rate_limit_reset(r.headers))
+            return ReleaseCheck(error="GitHub is temporarily limiting update and download checks.",
+                                retry_at=_rate_limit_reset(r.headers))
         if r.status_code != 200:
             return ReleaseCheck(error=f"GitHub returned HTTP {r.status_code}.")
         data = r.json()

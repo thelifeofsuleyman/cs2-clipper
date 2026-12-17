@@ -207,6 +207,7 @@ dialog::backdrop{background:#000a}
 .match-group>summary::marker{color:var(--muted)}
 .match-group>summary span{color:var(--muted);font-size:13px}
 .match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
+.match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
 .match-round{min-width:0;container-type:inline-size}
 .match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
 .match-round h3::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -235,6 +236,14 @@ dialog::backdrop{background:#000a}
 .batch-actions select{width:auto}
 .batch-picker{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:12px;color:var(--muted)}
 .batch-picker input{width:16px;height:16px;accent-color:var(--accent)}
+.deleted-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0}
+.deleted-toolbar .dialog-actions{margin:0}
+#deletedList{list-style:none;margin:12px 0;padding:0;max-height:min(52vh,440px);overflow:auto}
+#deletedList li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+#deletedList li p{min-width:0;overflow-wrap:anywhere;margin:0}
+#deletedList li .dialog-actions{flex:none;margin:0}
+#deletedList li .batch-picker{margin:0;flex:1;min-width:0}
+@media (max-width:520px){#deletedList li{align-items:flex-start;flex-direction:column}#deletedList li .dialog-actions{width:100%;justify-content:flex-start}}
 .batch-job{align-items:start}
 .batch-job ul{margin:6px 0 0;padding-left:18px}
 .batch-job>div{min-width:0}
@@ -291,6 +300,9 @@ dialog::backdrop{background:#000a}
 .loading-msg,.panel-error{grid-column:1/-1;color:var(--muted);padding:24px}
 .panel-error{color:var(--warn)}
 .toast{pointer-events:none;max-width:min(560px,92vw)}
+.transfer-status{position:fixed;right:16px;bottom:16px;z-index:55;max-width:min(340px,calc(100vw - 32px));
+  padding:11px 14px;border:1px solid var(--accent2);border-radius:var(--r);background:var(--panel2);
+  box-shadow:var(--shadow);color:var(--txt);font-size:13px;pointer-events:none}
 button[aria-busy=true]{cursor:progress}
 @media(prefers-reduced-motion:reduce){
   button,input,select,.card,.card .thumb .play,.toast{transition:none}
@@ -351,6 +363,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 #batchJobs[data-zip-available="false"] [data-batch-zip]{display:none}
 #batchJobs[data-zip-available="false"] [data-zip-wait]{display:inline}
 #clipGrid:not([data-export-selection]) .batch-picker{display:none}
+#clipGrid:not([data-export-selection]) [data-select-match]{display:none}
 </style></head><body>
 <a class=skip-content href="#pageTitle">Skip to content</a>
 <div class=desktop id=desktop data-rail=expanded>
@@ -452,6 +465,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <div class=library-tools><label for=batchLimit>Limit per clip</label>
         <select id=batchLimit><option value=10>10 MB</option><option value=25 selected>25 MB</option></select>
         <button class=ghost id=clearBatch type=button>Clear selection</button>
+        <button class=ghost id=trashSelected type=button>Move to trash</button>
         <button class=primary id=queueBatch>Queue exports</button></div>
     </div>
     <div class=foot id=batchLoadError hidden>
@@ -555,9 +569,15 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 </dialog>
 <dialog class=dialog id=deletedDialog aria-labelledby=deletedTitle>
   <h3 id=deletedTitle>Recently deleted</h3>
-  <p>Restore a clip or permanently delete its video to free space.</p>
+  <p>Restore clips or permanently remove them to free space.</p>
+  <div class=deleted-toolbar><span id=deletedSummary role=status></span>
+    <div class=dialog-actions><button id=selectAllDeleted type=button>Select all</button>
+      <button class=ghost id=emptyDeleted type=button>Empty trash</button></div></div>
   <ul id=deletedList></ul>
-  <p id=deletedStatus role=status></p>
+  <div class=dialog-actions id=deletedBulk hidden><span id=deletedSelectedCount role=status></span>
+    <button id=restoreSelected type=button>Restore selected</button>
+    <button class=ghost id=deleteSelected type=button>Delete selected permanently</button></div>
+  <p id=deletedStatus role=status aria-live=polite></p>
   <button id=retryDeleted hidden>Retry</button>
   <button id=closeDeleted>Close</button>
 </dialog>
@@ -593,6 +613,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <div class=dialog-actions><button class=ghost id=closeShare>Close</button></div>
 </dialog>
 %EXIT_DIALOG%
+<div class=transfer-status id=shareProgress role=status hidden>Sending clip to your destinations… This can take a few minutes.</div>
 <div class=toast id=toast role=status></div>
 
 <script>
@@ -983,7 +1004,7 @@ function applyClipResponse(r, force) {
   clipsById = new Map(library.map(clip => [clip.id, clip]));
   for (const id of selectedForExport) {
     const clip = clipsById.get(id);
-    if (!clip || clip.missing) selectedForExport.delete(id);
+    if (!clip) selectedForExport.delete(id);
   }
   const returnView = pendingReturnView;
   pendingReturnView = null;
@@ -1119,13 +1140,13 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   });
   if (collections) {
     const select = $('#selectCollection');
-    select.disabled = !clips.some(clip => !clip.missing);
+    select.disabled = !clips.length;
     select.textContent = 'Select all';
-    select.setAttribute('aria-label', query ? 'Select all search results for export' : 'Select all collection clips for export');
+    select.setAttribute('aria-label', query ? 'Select all search results' : 'Select all collection clips');
     select.onclick = () => selectCollectionClips(clips);
   }
   exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
-  $('#toggleClipSelection').hidden = !exportsPage() || !clips.some(clip => !clip.missing);
+  $('#toggleClipSelection').hidden = !exportsPage() || !clips.length;
   renderBatchSelection();
   const sort = $('#clipSort').value;
   const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
@@ -1268,8 +1289,27 @@ function renderMatches(grid, clips, more, previous) {
           (round ? 'Round ' + round : 'Clips without a round') + '</h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
       });
-      group.insertAdjacentHTML('beforeend', '<div class=match-rounds>' + sections.join('') + '</div>');
+      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select this match</button>' +
+        sections.join('') + '</div>');
       for (const card of group.querySelectorAll('.card')) bindCard(card);
+      const selectMatch = group.querySelector('[data-select-match]');
+      const updateMatchSelection = () => {
+        const ids = groups.get(group.dataset.match).map(clip => clip.id);
+        selectMatch.textContent = ids.every(id => selectedForExport.has(id)) ? 'Clear this match' : 'Select this match';
+      };
+      group.addEventListener('change', event => { if (event.target.matches('[data-batch-select]')) updateMatchSelection(); });
+      updateMatchSelection();
+      selectMatch.onclick = () => {
+        const ids = groups.get(group.dataset.match).map(clip => clip.id);
+        const allSelected = ids.every(id => selectedForExport.has(id));
+        for (const id of ids) {
+          if (allSelected) selectedForExport.delete(id);
+          else selectedForExport.add(id);
+        }
+        for (const box of group.querySelectorAll('[data-batch-select]')) box.checked = !allSelected;
+        selectMatch.textContent = allSelected ? 'Select this match' : 'Clear this match';
+        renderBatchSelection();
+      };
       for (const button of group.querySelectorAll('[data-merge-round]')) {
         const key = JSON.stringify([group.dataset.match, Number(button.dataset.mergeRound)]);
         bindRoundMerge(button, mergeSources.get(key));
@@ -1325,9 +1365,8 @@ function clipCard(c) {
       (!c.missing && c.has_audio === false ? '<span class=sep></span><span>No audio track</span>' : '') + '</div>' +
       (targets ? '<div class=targets>' + targets + '</div>' : '') +
       (exportsPage() ? '<label class=batch-picker><input type=checkbox data-batch-select' +
-        (selectedForExport.has(c.id) ? ' checked' : '') + (c.missing ? ' disabled' : '') +
-        ' aria-label="' + (c.missing ? 'Unavailable for export: ' + title + ' is missing' :
-          'Select ' + title + ' for export') + '">' + (c.missing ? 'Video missing' : 'Select for export') + '</label>' : '') +
+        (selectedForExport.has(c.id) ? ' checked' : '') +
+        ' aria-label="Select ' + title + '">Select clip</label>' : '') +
       '<div class=actions>' + (c.missing
         ? '<a href="' + reconnectClipsLink() + '">Reconnect clips</a>'
         : '<button data-share aria-label="Share ' + title + '">Share</button>') + '<details class=card-more name=clip-actions><summary aria-label="More actions for ' +
@@ -1344,11 +1383,6 @@ function bindCard(card) {
   card.querySelector('[data-collection]').onclick = () => openCollections(id);
   const batchPick = card.querySelector('[data-batch-select]');
   if (batchPick) batchPick.onchange = () => {
-    if (batchPick.checked && selectedForExport.size >= %MAX_EXPORT_CLIPS%) {
-      batchPick.checked = false;
-      toast('Choose up to %MAX_EXPORT_CLIPS% clips per batch.');
-      return;
-    }
     if (batchPick.checked) selectedForExport.add(id);
     else selectedForExport.delete(id);
     renderBatchSelection();
@@ -1426,9 +1460,7 @@ function bindCard(card) {
       play?.setAttribute('aria-label', 'Play ' + title.dataset.title);
       moreButton.setAttribute('aria-label', 'More actions for ' + title.dataset.title);
       share?.setAttribute('aria-label', 'Share ' + title.dataset.title);
-      if (batchPick) batchPick.setAttribute('aria-label', batchPick.disabled
-        ? 'Unavailable for export: ' + title.dataset.title + ' is missing'
-        : 'Select ' + title.dataset.title + ' for export');
+      if (batchPick) batchPick.setAttribute('aria-label', 'Select ' + title.dataset.title);
       const search = $('#clipSearch');
       const filtered = search.value.trim() || $('#clipFilter').value === 'manual';
       const restoreFocus = document.activeElement === moreButton;
@@ -1566,11 +1598,7 @@ $('#collectionFilter').onchange = event => {
   renderClips();
 };
 function selectCollectionClips(clips) {
-  const ids = clips.filter(clip => !clip.missing).map(clip => clip.id);
-  if (ids.length > %MAX_EXPORT_CLIPS%) {
-    toast('Choose up to %MAX_EXPORT_CLIPS% clips for a batch.');
-    return;
-  }
+  const ids = clips.map(clip => clip.id);
   selectedForExport.clear();
   for (const id of ids) selectedForExport.add(id);
   showExportSelection(true);
@@ -1582,6 +1610,46 @@ function changeDeletedClip(id, action) {
   return api('/api/deleted-clips/' + encodeURIComponent(id), jsonPost({action}));
 }
 let deletedRequest = 0;
+let deletedClips = [];
+const selectedDeleted = new Set();
+let deletedBusy = false;
+function renderDeletedSelection() {
+  const count = selectedDeleted.size;
+  $('#deletedBulk').hidden = !count;
+  $('#deletedSelectedCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');
+  $('#selectAllDeleted').textContent = count === deletedClips.length && count ? 'Clear selection' : 'Select all';
+  $('#selectAllDeleted').disabled = !deletedClips.length || deletedBusy;
+  $('#emptyDeleted').disabled = !deletedClips.length || deletedBusy;
+  for (const id of ['restoreSelected', 'deleteSelected']) $('#' + id).disabled = deletedBusy;
+}
+async function applyDeletedSelection(ids, action) {
+  if (deletedBusy || !ids.length) return;
+  if (action === 'delete' && !confirm('Permanently delete ' + ids.length +
+      (ids.length === 1 ? ' clip' : ' clips') + '? This cannot be undone.')) return;
+  deletedBusy = true;
+  renderDeletedSelection();
+  const failed = [];
+  let completed = 0;
+  try {
+    for (const id of ids) {
+      const response = await changeDeletedClip(id, action);
+      if (response.error) failed.push(response.error);
+      else {
+        completed++;
+        selectedDeleted.delete(id);
+        if (id === lastDeleted) { lastDeleted = undefined; $('#undoDeleteBar').hidden = true; }
+      }
+    }
+    await Promise.all([loadDeletedClips(), loadClips(true)]);
+    $('#deletedStatus').textContent = failed.length
+      ? completed + ' completed; ' + failed.length + ' failed. ' + failed[0]
+      : completed + (completed === 1 ? ' clip ' : ' clips ') +
+        (action === 'restore' ? 'restored.' : 'permanently deleted.');
+  } finally {
+    deletedBusy = false;
+    renderDeletedSelection();
+  }
+}
 async function loadDeletedClips() {
   const request = ++deletedRequest;
   const status = $('#deletedStatus');
@@ -1597,18 +1665,31 @@ async function loadDeletedClips() {
   }
   const list = $('#deletedList');
   list.replaceChildren();
+  deletedClips = result.clips;
+  const currentIds = new Set(deletedClips.map(clip => clip.id));
+  for (const id of selectedDeleted) if (!currentIds.has(id)) selectedDeleted.delete(id);
   const count = result.clips.length;
   const bytes = result.reclaimable_bytes;
-  status.textContent = count
+  $('#deletedSummary').textContent = count
     ? count + (count === 1 ? ' deleted clip' : ' deleted clips') + (bytes ? ' · Can free ' + fileSize(bytes) : '')
     : 'No deleted clips.';
+  status.textContent = '';
+  renderDeletedSelection();
   for (const clip of result.clips) {
     const item = document.createElement('li');
     const title = document.createElement('p');
     const clipTitle = clip.title || 'Untitled clip';
     title.textContent = clipTitle + (clip.missing ? ' · File missing' : ' · ' + fileSize(clip.size_bytes));
     if (!clip.missing && clip.shared_file) title.textContent += ' · Shared video';
-    item.append(title);
+    const picker = document.createElement('label');
+    picker.className = 'batch-picker';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = selectedDeleted.has(clip.id);
+    box.setAttribute('aria-label', 'Select ' + clipTitle);
+    box.onchange = () => { if (box.checked) selectedDeleted.add(clip.id); else selectedDeleted.delete(clip.id); renderDeletedSelection(); };
+    picker.append(box, title);
+    item.append(picker);
     const actions = document.createElement('div');
     actions.className = 'dialog-actions';
     for (const [action, label] of [['restore','Restore'], ['delete','Delete permanently']]) {
@@ -1650,6 +1731,16 @@ $('#openDeleted').onclick = () => {
 };
 $('#retryDeleted').onclick = loadDeletedClips;
 $('#closeDeleted').onclick = () => $('#deletedDialog').close();
+$('#selectAllDeleted').onclick = () => {
+  const allSelected = selectedDeleted.size === deletedClips.length;
+  selectedDeleted.clear();
+  if (!allSelected) for (const clip of deletedClips) selectedDeleted.add(clip.id);
+  for (const box of $$('#deletedList input[type=checkbox]')) box.checked = !allSelected;
+  renderDeletedSelection();
+};
+$('#restoreSelected').onclick = () => applyDeletedSelection([...selectedDeleted], 'restore');
+$('#deleteSelected').onclick = () => applyDeletedSelection([...selectedDeleted], 'delete');
+$('#emptyDeleted').onclick = () => applyDeletedSelection(deletedClips.map(clip => clip.id), 'delete');
 $('#undoDelete').onclick = () => busy($('#undoDelete'), '', async () => {
   const id = lastDeleted;
   if (!id) return;
@@ -1674,6 +1765,14 @@ toggleClipSelection.onclick = () => showExportSelection(toggleClipSelection.getA
 function renderBatchSelection() {
   const count = selectedForExport.size;
   $('#batchSelection').hidden = !exportsPage() || count === 0;
+  const exportable = [...selectedForExport].every(id => !clipsById.get(id)?.missing);
+  const hasFavorite = [...selectedForExport].some(id => clipsById.get(id)?.favorite);
+  $('#trashSelected').disabled = hasFavorite;
+  $('#trashSelected').textContent = hasFavorite ? 'Remove favorites first' : 'Move to trash';
+  $('#trashSelected').title = hasFavorite ? 'Remove selected clips from Favorites before moving them to trash.' : '';
+  $('#queueBatch').disabled = count > %MAX_EXPORT_CLIPS% || !exportable;
+  $('#queueBatch').title = count > %MAX_EXPORT_CLIPS% ? 'Select up to %MAX_EXPORT_CLIPS% clips to export.' :
+    !exportable ? 'Missing videos cannot be exported.' : '';
   const status = $('#batchCount');
   let outsideView = 0;
   if (exportsPage()) {
@@ -1691,6 +1790,28 @@ $('#clearBatch').onclick = () => {
   const target = search.getClientRects().length ? search : $('.rail button[data-tab=' + activePage + ']');
   target?.focus({preventScroll:true});
 };
+
+$('#trashSelected').onclick = () => busy($('#trashSelected'), 'Moving…', async () => {
+  const ids = [...selectedForExport].filter(id => clipsById.has(id));
+  if (!ids.length || ids.some(id => clipsById.get(id)?.favorite)) return;
+  if (!confirm('Move ' + ids.length + (ids.length === 1 ? ' selected clip' : ' selected clips') +
+      ' to Recently deleted? You can restore them later.')) return;
+  let moved = 0;
+  let error = '';
+  for (const id of ids) {
+    const result = await changeDeletedClip(id, 'trash');
+    if (result.error) { error = result.error; continue; }
+    selectedForExport.delete(id);
+    moved++;
+  }
+  if (moved) {
+    lastDeleted = undefined;
+    $('#undoDeleteBar').hidden = true;
+    await loadClips(true);
+  }
+  toast((moved ? moved + (moved === 1 ? ' clip moved to Recently deleted.' : ' clips moved to Recently deleted.') : '') +
+    (error ? (moved ? ' ' : '') + error : ''));
+});
 
 $('#retryBatchLoad').onclick = () => busy($('#retryBatchLoad'), 'Checking…', () => loadBatchJobs(true));
 async function loadBatchJobs(force = false) {
@@ -1800,6 +1921,7 @@ async function loadBatchJobs(force = false) {
 
 $('#queueBatch').onclick = () => busy($('#queueBatch'), 'Queuing…', async () => {
   const ids = [...selectedForExport];
+  if (!ids.length || ids.length > %MAX_EXPORT_CLIPS% || ids.some(id => clipsById.get(id)?.missing)) return;
   const page = activePage;
   const result = await api('/api/batch-exports', jsonPost({clip_ids:ids, max_mb:Number($('#batchLimit').value)}));
   if (result.error || !result.job) { toast(result.error || 'Could not queue the export.'); return; }
@@ -1959,8 +2081,14 @@ $('#prepareCopy').onclick = () => busy($('#prepareCopy'), 'Preparing…', async 
 $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
   const id = shareClip.id;
   $('#shareDialog').close();
-  toast('Sending clip to your destinations…');
-  const r = await api(clipApi(id) + '/share', {method:'POST'}, 320000);
+  const progress = $('#shareProgress');
+  progress.hidden = false;
+  let r;
+  try {
+    r = await api(clipApi(id) + '/share', {method:'POST'}, 320000);
+  } finally {
+    progress.hidden = true;
+  }
   const statuses = Object.entries(r.results || {}).filter(([name]) => name !== 'gallery');
   toast(r.error || (statuses.length ? statuses.map(([name, status]) => name + ' · ' + status).join(' | ') : 'No sharing destinations are enabled.'));
   await loadClips();
@@ -3244,7 +3372,8 @@ async function save() {
     toast(r.error || 'Could not save settings.');
   } else {
     savedSettings = snapshot;
-    renderSettings(hasChanges() ? 'Unsaved changes' : 'Settings saved.', hasChanges() ? '' : 'ok');
+    renderSettings();
+    if (!hasChanges() && !firstRun) toast('Settings saved.');
     if (patch.storage) refreshClipBudget();
     setTimeout(refreshShortcutStatus, 600);
   }
@@ -3452,7 +3581,8 @@ for (const [button, input] of clipFolderPickers) {
 $('#retrySettings').onclick = () => runSettings($('#retrySettings'), 'Loading…', loadExisting);
 $('#discardBtn').onclick = () => runSettings($('#discardBtn'), 'Restoring…', async () => {
   if (!await loadExisting()) return;
-  renderSettings('Changes discarded.', 'ok');
+  renderSettings();
+  toast('Changes discarded.');
   const heading = document.querySelector('[data-settings-panel]:not([hidden]) h2');
   if (heading) { heading.tabIndex = -1; heading.focus(); }
 });

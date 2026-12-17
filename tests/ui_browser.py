@@ -52,6 +52,43 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+@pytest.mark.parametrize("ui", [(800, 4)], indirect=True)
+def test_match_bulk_trash_and_deleted_actions(ui):
+    page, _ = ui
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    page.locator("#toggleClipSelection").click()
+    page.locator("[data-select-match]").click()
+    expect(page.locator("#batchCount")).to_contain_text("4 clips selected")
+    page.locator("[data-select-match]").click()
+    cards = page.locator("#clipGrid .card")
+    cards.nth(0).locator("[data-batch-select]").check()
+    cards.nth(2).locator("[data-batch-select]").check()
+    expect(page.locator("#batchCount")).to_contain_text("2 clips selected")
+    page.locator("#trashSelected").click()
+    expect(page.locator("#clipGrid .card")).to_have_count(2)
+    page.locator("#openDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(2)
+    page.locator("#selectAllDeleted").click()
+    page.locator("#restoreSelected").click()
+    expect(page.locator("#deletedList li")).to_have_count(0)
+    page.locator("#closeDeleted").click()
+    expect(page.locator("#clipGrid .card")).to_have_count(4)
+    page.locator("#clipGrid .card").first.locator("[data-batch-select]").check()
+    page.locator("#clipGrid .card").nth(2).locator("[data-batch-select]").check()
+    page.locator("#trashSelected").click()
+    page.locator("#openDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(2)
+    page.locator("#deletedList input[type=checkbox]").first.check()
+    page.locator("#deleteSelected").click()
+    expect(page.locator("#deletedList li")).to_have_count(1)
+    page.locator("#emptyDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(0)
+    expect(page.locator("#deletedSummary")).to_have_text("No deleted clips.")
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(320, 4), (390, 4), (800, 4), (1440, 4)], indirect=True)
 def test_library(ui):
     page, _ = ui
@@ -197,6 +234,8 @@ def test_library_refresh_keeps_keyboard_focus(ui, app_client, data_dir):
     page.evaluate("loadClips()")
     expect(cards).to_have_count(1)
     expect(cards.first.locator(".thumb")).to_be_focused()
+
+
     expect(page.locator("#clipUpdateNotice")).to_be_visible()
     page.locator("#clipSearch").focus()
     expect(cards).to_have_count(2)
@@ -224,3 +263,71 @@ def test_library_refresh_keeps_keyboard_focus(ui, app_client, data_dir):
     expect(cards).to_have_count(4)
     expect(page.locator("#clipUpdateNotice")).to_be_hidden()
     expect(cards.first.locator(".thumb")).to_be_focused()
+
+
+@pytest.mark.parametrize("ui", [(560, 0)], indirect=True)
+def test_settings_save_and_discard(ui):
+    page, _ = ui
+    page.goto("/setup#storage")
+    budget = page.locator("#clipBudget")
+    expect(budget).to_be_visible()
+    budget.fill("5")
+    expect(page.locator("#finishBtn")).to_be_enabled()
+    page.locator("#finishBtn").click()
+    expect(page.locator("#toast")).to_have_text("Settings saved.")
+    expect(page.locator("#settingsActions")).to_be_hidden()
+    page.reload()
+    expect(budget).to_have_value("5")
+    budget.fill("6")
+    expect(page.locator("#discardBtn")).to_be_visible()
+    page.locator("#discardBtn").click()
+    expect(budget).to_have_value("5")
+    expect(page.locator("#toast")).to_have_text("Changes discarded.")
+    expect(page.locator("#settingsActions")).to_be_hidden()
+
+
+@pytest.mark.parametrize("ui", [(560, 2)], indirect=True)
+def test_favorites_and_collections_actions(ui):
+    page, _ = ui
+    page.goto("/")
+    clip = page.locator('#clipGrid .card[data-id="sample0"]')
+    clip.locator(".card-more summary").click()
+    clip.locator("[data-fav]").click()
+    expect(clip.locator("[data-fav]")).to_have_text("Remove from Favorites")
+    page.locator('[data-tab="favorites"]').click()
+    expect(page.locator("#clipGrid .card")).to_have_count(2)
+    clip = page.locator('#clipGrid .card[data-id="sample0"]')
+    clip.locator(".card-more summary").click()
+    clip.locator("[data-fav]").click()
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    page.locator('[data-tab="clips"]').click()
+    clip = page.locator('#clipGrid .card[data-id="sample0"]')
+    clip.locator(".card-more summary").click()
+    clip.locator("[data-collection]").click()
+    expect(page.locator("#collectionDialog")).to_be_visible()
+    page.locator("#newCollection").fill("Review")
+    page.locator("#saveCollection").click()
+    expect(page.locator("#collectionDialog")).to_be_hidden()
+    page.locator('[data-tab="collections"]').click()
+    page.locator("#collectionFilter").select_option("Review")
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    expect(page.locator('#clipGrid .card[data-id="sample0"]')).to_be_visible()
+
+
+@pytest.mark.parametrize("ui", [(560, 1)], indirect=True)
+def test_share_progress_lasts_until_request_finishes(ui):
+    page, _ = ui
+    page.goto("/")
+    pending = []
+    page.route("**/api/clips/sample0/share", lambda route: pending.append(route))
+    page.locator('#clipGrid .card[data-id="sample0"] [data-share]').click()
+    expect(page.locator("#shareDialog")).to_be_visible()
+    page.locator("#sendClip").evaluate("button => button.hidden = false")
+    page.locator("#sendClip").click()
+    expect(page.locator("#shareDialog")).to_be_hidden()
+    expect(page.locator("#shareProgress")).to_be_visible()
+    page.wait_for_timeout(100)
+    assert len(pending) == 1
+    pending[0].fulfill(json={"results": {"discord": "ok"}})
+    expect(page.locator("#shareProgress")).to_be_hidden()
+    expect(page.locator("#toast")).to_contain_text("discord")

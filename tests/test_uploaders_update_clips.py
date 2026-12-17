@@ -100,7 +100,8 @@ def test_update_checks_are_reused_until_github_allows_retry(cfg, monkeypatch):
     monkeypatch.setattr(update.requests, "get", get)
     checker = update.ReleaseChecker(cfg)
     first = checker.check()
-    assert first.error and first.retry_at == 1065
+    assert "temporarily limiting update and download checks" in first.error
+    assert first.retry_at == 1065
     clock[0] += 31
     assert checker.check(manual=True) == first
     assert len(calls) == 1
