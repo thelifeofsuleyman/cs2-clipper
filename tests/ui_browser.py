@@ -55,7 +55,13 @@ def check_width(page):
 @pytest.mark.parametrize("ui", [(280, 4)], indirect=True)
 def test_compact_window_navigation(ui):
     page, _ = ui
-    page.goto("/")
+    page.goto("/#logs")
+    expect(page.locator("#pageTitle")).to_have_text("Activity")
+    assert page.evaluate("""() => {
+      const rail = document.querySelector('.rail').getBoundingClientRect();
+      const active = document.querySelector('[data-tab=logs]').getBoundingClientRect();
+      return active.left >= rail.left && active.right <= rail.right;
+    }""")
     for tab, title in [("matches", "Matches"), ("collections", "Collections"),
                        ("favorites", "Favorites"), ("logs", "Activity"),
                        ("clips", "Clip library")]:
@@ -70,6 +76,26 @@ def test_compact_window_navigation(ui):
         page.locator("#settingsSection").select_option(section)
         expect(page.locator(f"#{section}")).to_be_visible()
         check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(560, 4)], indirect=True)
+def test_tab_filters_survive_navigation_and_settings(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator("#clipSearch").fill("round 4")
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    page.locator('[data-tab="matches"]').click()
+    expect(page.locator("#clipGrid .card")).to_have_count(4)
+    page.locator("#clipSearch").fill("round 2")
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    page.locator('[data-tab="clips"]').click()
+    expect(page.locator("#clipSearch")).to_have_value("round 4")
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    page.locator('#mainNav a').click()
+    page.locator("#backToLibrary").click()
+    expect(page.locator("#clipSearch")).to_have_value("round 4")
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    check_width(page)
 
 
 @pytest.mark.parametrize("ui", [(800, 4)], indirect=True)
@@ -106,6 +132,19 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     page.locator("#emptyDeleted").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
     expect(page.locator("#deletedSummary")).to_have_text("No deleted clips.")
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 4)], indirect=True)
+def test_batch_trash_explains_favorite_protection(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    page.locator("#toggleClipSelection").click()
+    page.locator("#clipGrid .card").nth(1).locator("[data-batch-select]").check()
+    button = page.locator("#trashSelected")
+    expect(button).to_be_disabled()
+    expect(button).to_have_text("Unstar 1 favorite to trash")
     check_width(page)
 
 
@@ -166,6 +205,10 @@ def test_library(ui):
     find("#clipSearch").fill("no-results-expected")
     find("[data-clear-filters]").click()
     expect(cards).to_have_count(4)
+    find("#clipSearch").fill("no-results-expected")
+    find("#clipSearch").press("Escape")
+    expect(find("#clipSearch")).to_have_value("")
+    expect(cards).to_have_count(4)
     for tab, count in [("matches", 4), ("collections", 2), ("favorites", 1), ("logs", 0)]:
         button = find(f'[data-tab="{tab}"]')
         button.click()
@@ -195,7 +238,8 @@ def test_library(ui):
     find("#logSearch").fill("missing")
     expect(find("#logBox")).to_contain_text("No matching")
     expect(find("#logMatches")).to_have_text("0 of 2 entries match")
-    find("#logSearch").fill("")
+    find("#logSearch").press("Escape")
+    expect(find("#logSearch")).to_have_value("")
     expect(find("#logBox")).to_contain_text("Buffer ready")
     expect(find("#logMatches")).to_be_hidden()
     find("#appHealth summary").click()

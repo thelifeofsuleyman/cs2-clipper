@@ -206,7 +206,7 @@ dialog::backdrop{background:#000a}
 .match-group>summary{padding:14px;cursor:pointer;overflow-wrap:anywhere}
 .match-group>summary::marker{color:var(--muted)}
 .match-group>summary span{color:var(--muted);font-size:13px}
-.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
+.match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
 .match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
 .match-round{min-width:0;container-type:inline-size}
 .match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
@@ -1773,10 +1773,11 @@ function renderBatchSelection() {
   const count = selectedForExport.size;
   $('#batchSelection').hidden = !exportsPage() || count === 0;
   const exportable = [...selectedForExport].every(id => !clipsById.get(id)?.missing);
-  const hasFavorite = [...selectedForExport].some(id => clipsById.get(id)?.favorite);
-  $('#trashSelected').disabled = hasFavorite;
-  $('#trashSelected').textContent = hasFavorite ? 'Remove favorites first' : 'Move to trash';
-  $('#trashSelected').title = hasFavorite ? 'Remove selected clips from Favorites before moving them to trash.' : '';
+  const favoriteCount = [...selectedForExport].filter(id => clipsById.get(id)?.favorite).length;
+  $('#trashSelected').disabled = favoriteCount > 0;
+  $('#trashSelected').textContent = favoriteCount ?
+    'Unstar ' + favoriteCount + (favoriteCount === 1 ? ' favorite' : ' favorites') + ' to trash' : 'Move to trash';
+  $('#trashSelected').title = favoriteCount ? 'Favorites are protected from deletion. Unstar them before moving this selection to trash.' : '';
   $('#queueBatch').disabled = count > %MAX_EXPORT_CLIPS% || !exportable;
   $('#queueBatch').title = count > %MAX_EXPORT_CLIPS% ? 'Select up to %MAX_EXPORT_CLIPS% clips to export.' :
     !exportable ? 'Missing videos cannot be exported.' : '';
@@ -1952,6 +1953,12 @@ $('#clipSearch').oninput = scheduleClipSearch;
 $('#clipSearch').oncompositionend = scheduleClipSearch;
 $('#clipSearch').onkeydown = event => {
   if (event.key === 'Enter' && !event.isComposing) renderClips();
+  if (event.key === 'Escape' && !event.isComposing && event.target.value) {
+    event.preventDefault();
+    clearTimeout(clipSearchTimer);
+    event.target.value = '';
+    renderClips();
+  }
 };
 $('#clipFilter').onchange = renderClips;
 $('#clipSort').onchange = renderClips;
@@ -2143,6 +2150,13 @@ async function loadLogs() {
 const logSearch = $('#logSearch');
 let logLines = [];
 logSearch.oninput = () => renderActivity(true);
+logSearch.onkeydown = event => {
+  if (event.key === 'Escape' && !event.isComposing && logSearch.value) {
+    event.preventDefault();
+    logSearch.value = '';
+    renderActivity(true);
+  }
+};
 function renderActivity(reset = false) {
   const query = logSearch.value.trim().toLowerCase();
   const lines = query ? logLines.filter(line => line.toLowerCase().includes(query)) : logLines;
@@ -2613,7 +2627,7 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .wizard{max-width:1010px;padding:clamp(12px,2.6vw,34px);padding-bottom:18px}
 .settings-search{margin-bottom:20px;max-width:620px}
 .settings-search input{width:100%}
-#settingResults{display:grid;gap:4px;margin-top:6px;max-height:260px;overflow:auto}
+#settingResults{display:grid;gap:4px;margin-top:6px;max-height:min(260px,40vh);overflow:auto}
 #settingResults button{text-align:left;white-space:normal}
 #settingResults:empty{display:none}
 .step :is(input,select,summary,button){scroll-margin-block:110px}
