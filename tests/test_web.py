@@ -80,10 +80,11 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
     assert "Choose the old folder and the folder where the videos are now." in html
     assert "relinks clips when their filenames and subfolders match." in html
     assert ".row input[type=checkbox]:checked:disabled" in html
-    assert "(detectedGsiInstalled && currentInstall)" in html
-    assert "(firstRun && Boolean(detectedCfgDir) && currentInstall)" in html
+    assert "$('#connectBtn').hidden = connectionReady();" in html
+    assert "$('#finishBtn').hidden = !finalStep || !connectionReady();" in html
     assert "Launch CS2 to start sending game updates to RoundLatch." in html
     assert "Connect CS2 to install the game update file." in html
+    assert 'id=setupIntro hidden' in html
     assert '<section class=project-card aria-labelledby=projectTitle>' in html
     assert 'About RoundLatch' in html and 'Clips stay on this computer unless you choose a sharing destination in Settings.' in html
     assert 'Report a problem or suggest an idea' in html
@@ -107,8 +108,8 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
 
 def test_install_site_matches_first_run_connection_flow():
     html = (Path(__file__).resolve().parents[1] / "site" / "index.html").read_text(encoding="utf-8")
-    assert "RoundLatch connects CS2 during first-time setup." in html
-    assert "Settings → Connect CS2" in html
+    assert "First-time setup starts with" in html
+    assert "The final Start button appears after the guided steps." in html
     assert "CS2 connection</strong>" not in html
     assert "Make a test clip" in html and "check the picture and sound" in html
     assert 'aria-label="RoundLatch library preview"' in html
@@ -487,14 +488,20 @@ def test_delete_clip_keep_file(app_client, data_dir):
     assert f.exists()                           # ?keep=1 leaves the file
 
 
-def test_finish_setup_flips_first_run(app_client):
+def test_finish_setup_requires_cs2_connection(app_client, monkeypatch, tmp_path):
+    from aegis import web
     client, cfg, *_ = app_client
     assert cfg.get("first_run") is True
-    client.post("/api/finish-setup")
+    assert client.post("/api/finish-setup").status_code == 409
+    assert cfg.get("first_run") is True
+    monkeypatch.setattr(web.config, "detect_cs2_cfg_dir", lambda: tmp_path)
+    assert client.post("/api/finish-setup").status_code == 409
+    assert client.post("/api/install-gsi", json={}).json["ok"]
+    assert client.post("/api/finish-setup").json["ok"]
     assert cfg.get("first_run") is False
 
 
-def test_finish_setup_installs_detected_cs2_integration_once(app_client, monkeypatch, tmp_path):
+def test_finish_setup_uses_connected_cs2_integration_once(app_client, monkeypatch, tmp_path):
     from aegis import web
 
     client, cfg, _, engine = app_client
@@ -502,10 +509,11 @@ def test_finish_setup_installs_detected_cs2_integration_once(app_client, monkeyp
     monkeypatch.setattr(web.config, "detect_cs2_cfg_dir", lambda: tmp_path)
     starts = []
     monkeypatch.setattr(engine, "restart_recording", lambda: starts.append(True))
+    assert client.post("/api/install-gsi", json={}).json["restart_required"]
     first = client.post("/api/finish-setup").get_json()
     second = client.post("/api/finish-setup").get_json()
     installed = tmp_path / web._GSI_FILENAME
-    assert first["restart_required"] and second["ok"]
+    assert first["ok"] and second["ok"]
     assert '"http://127.0.0.1:3501"' in installed.read_text(encoding="utf-8")
     assert client.get("/api/detect").get_json()["gsi_installed"]
     assert starts == [True]
@@ -686,10 +694,12 @@ def test_failed_settings_write_keeps_running_configuration(app_client, monkeypat
     assert paths.config_file().read_bytes() == on_disk
 
 
-def test_failed_setup_finish_can_be_retried(app_client, monkeypatch):
-    from aegis import paths
+def test_failed_setup_finish_can_be_retried(app_client, monkeypatch, tmp_path):
+    from aegis import paths, web
 
     client, cfg, _, engine = app_client
+    monkeypatch.setattr(web.config, "detect_cs2_cfg_dir", lambda: tmp_path)
+    assert client.post("/api/install-gsi", json={}).json["ok"]
     restarted = []
     monkeypatch.setattr(engine, "restart_recording", lambda: restarted.append(True))
 

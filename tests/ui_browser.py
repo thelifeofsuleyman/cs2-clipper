@@ -187,11 +187,19 @@ def test_settings(ui):
             find("#enableReplayHotkey").uncheck()
     cfg.set("first_run", True)
     page.goto("/setup")
-    expect(find("#setupProgress")).to_have_text("Step 1 of 4")
+    expect(find("#setupProgress")).to_contain_text("Step 1 of 4")
+    expect(find("#finishBtn")).to_be_hidden()
+    expect(find("#setupNext")).to_be_hidden()
+    page.route("**/api/detect", lambda route: route.fulfill(json={
+        "cs2_cfg_dir": "C:\\CS2\\game\\csgo\\cfg", "gsi_installed": True,
+        "ffmpeg": "ffmpeg.exe", "encoder": "", "obs_replay_dir": ""}))
+    find("#scanBtn").click()
+    expect(find("#setupNext")).to_be_visible()
     for section in ["recording", "highlights", "capture-test"]:
         find("#setupNext").click()
         expect(find(f"#{section}")).to_be_visible()
         check_width(page)
+    expect(find("#finishBtn")).to_be_visible()
     find("#setupPrevious").click()
     find("#moreSetupSettings").click()
     expect(find("#setupProgress")).to_have_text("Step 3 of 6")
@@ -200,6 +208,26 @@ def test_settings(ui):
     find("#moreSetupSettings").click()
     expect(find("#connection")).to_be_visible()
     expect(find("#setupProgress")).to_have_text("Step 1 of 4")
+
+
+@pytest.mark.parametrize("ui", [(800, 0)], indirect=True)
+def test_first_run_requires_real_cs2_connection(ui, data_dir):
+    page, cfg = ui
+    cfg_dir = data_dir / "game" / "csgo" / "cfg"
+    cfg_dir.mkdir(parents=True)
+    cfg.set("engine.cs2_cfg_dir", str(cfg_dir))
+    cfg.set("first_run", True)
+    page.goto("/setup")
+    expect(page.locator("#finishBtn")).to_be_hidden()
+    expect(page.locator("#setupNext")).to_be_hidden()
+    page.locator("#connectBtn").click()
+    expect(page.locator("#setupNext")).to_be_visible()
+    assert (cfg_dir / "gamestate_integration_aegis_clipper.cfg").is_file()
+    for _ in range(3):
+        page.locator("#setupNext").click()
+    expect(page.locator("#capture-test")).to_be_visible()
+    expect(page.locator("#finishBtn")).to_be_visible()
+    check_width(page)
 
 
 @pytest.mark.parametrize("ui", [(320, 0), (1024, 0)], indirect=True)

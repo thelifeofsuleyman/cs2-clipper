@@ -2677,6 +2677,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 </header>
 <main class=wizard>
   <header class=page-heading><h1 id=settingsTitle tabindex="-1">Settings</h1></header>
+  <p class=hint id=setupIntro hidden>Connect CS2, choose how to record, review automatic highlights, then check playback. Your choices can be changed later.</p>
   <div class=settings-search id=settingsSearch role=search>
     <input type=search id=findSetting placeholder="Find a setting"
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
@@ -2734,9 +2735,9 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=row><label for=rec_performance>Prioritize game FPS<small>Caps recording at 30 FPS and skips highlight effects.</small></label><input type=checkbox id=rec_performance checked></div>
     <details id=qualityDetails><summary>Advanced capture settings</summary>
     <div class=row><label for=rec_preset>Quality preset<small id=qualityHint></small></label><select id=rec_preset>
-      <option value=light>Low impact · 540p at 24 fps</option>
+      <option value=light>Low impact · 24 fps</option>
       <option value=gpu_only>Direct GPU only · up to 30 fps</option>
-      <option value=low>720p · 30 fps</option><option value=medium selected>900p · 30 fps</option>
+      <option value=low>720p · 30 fps</option><option value=medium>900p · 30 fps</option>
       <option value=high>1080p · 60 fps</option><option value=source>Native · 60 fps</option>
     </select></div>
     <div class=row><label for=rec_compact>Compact recording<small>Smaller files with the same resolution and frame rate. Fine detail may change.</small></label><input type=checkbox id=rec_compact></div>
@@ -2895,6 +2896,8 @@ $('.skip-content').onclick = event => {
   $('#settingsTitle').focus();
 };
 let savedSettings, firstRun = false, settingsBusy = false;
+let detectedCfgDir = '', detectedGsiInstalled = false;
+const visitedSetupSteps = new Set();
 let allowSettingsLeave = false;
 const links = [...document.querySelectorAll('.settings-nav a')];
 // Keep search results in the same order as the visible Settings navigation.
@@ -3015,10 +3018,16 @@ function syncSetupSteps() {
   if (!firstRun) return;
   const index = settingsSection.selectedIndex;
   const options = settingsSection.options;
-  $('#setupProgress').textContent = 'Step ' + (index + 1) + ' of ' + options.length;
+  const section = settingsSection.value;
+  if (section) visitedSetupSteps.add(section);
+  const guidedSteps = ['connection', 'recording', 'highlights', 'capture-test'];
+  const missing = guidedSteps.find(step => !visitedSetupSteps.has(step));
+  $('#setupProgress').textContent = 'Step ' + (index + 1) + ' of ' + options.length +
+    (section === 'connection' && !connectionReady() ? ' · Connect CS2 to continue' :
+      section === 'capture-test' && !missing ? ' · Ready to start' : '');
   const previous = $('#setupPrevious'), next = $('#setupNext');
   previous.hidden = index <= 0;
-  next.hidden = index >= options.length - 1;
+  next.hidden = index >= options.length - 1 || (section === 'connection' && !connectionReady());
   if (!previous.hidden) {
     previous.href = '#' + options[index - 1].value;
     previous.setAttribute('aria-label', 'Back to ' + options[index - 1].text);
@@ -3027,6 +3036,13 @@ function syncSetupSteps() {
     next.href = '#' + options[index + 1].value;
     next.textContent = 'Next · ' + options[index + 1].text;
   }
+  if (section === 'capture-test' && missing) {
+    next.hidden = false;
+    next.href = '#' + missing;
+    next.textContent = 'Review ' + (missing === 'connection' ? 'CS2 connection' : missing === 'highlights' ? 'Highlights' : 'Recording');
+  }
+  const finalStep = section === 'capture-test' && !missing;
+  $('#finishBtn').hidden = !finalStep || !connectionReady();
 }
 function syncSetupNavigation() {
   const guided = firstRun && !advancedSetupVisible;
@@ -3097,14 +3113,15 @@ function message(id, text, type = '') {
   el.className = 'statusline ' + type;
 }
 let detectionRequest = 0;
-let detectedCfgDir = '', detectedGsiInstalled = false;
 function updateConnectButton() {
+  $('#connectBtn').hidden = connectionReady();
+  syncSetupSteps();
+}
+function connectionReady() {
   const clean = path => path.trim().replace(/[\\/]+$/, '').toLowerCase();
   const selected = clean($('#cs2_cfg_dir').value);
   const detected = clean(detectedCfgDir);
-  const currentInstall = !selected || !detected || selected === detected;
-  $('#connectBtn').hidden = (detectedGsiInstalled && currentInstall) ||
-    (firstRun && Boolean(detectedCfgDir) && currentInstall);
+  return detectedGsiInstalled && (!selected || selected === detected);
 }
 async function detect() {
   const request = ++detectionRequest;
@@ -3126,13 +3143,13 @@ async function detect() {
   for (const id of ['checkReplay', 'captureBtn', 'previewBtn']) $('#' + id).disabled = !canRunTests;
   updateConnectButton();
   const game = d.gsi_installed ? 'CS2 integration is installed.' : d.cs2_cfg_dir
-    ? (firstRun ? 'CS2 found. Finish setup to connect it automatically.' : 'CS2 found. Select Connect CS2.')
+    ? 'CS2 found. Select Connect CS2 to enable automatic highlights.'
     : 'CS2 folder not found. Open the custom installation section to enter the path.';
   $('#connectionHint').textContent = d.gsi_installed
     ? 'Launch CS2 to start sending game updates to RoundLatch.'
     : !d.cs2_cfg_dir
     ? 'Choose a custom CS2 cfg folder to set up the connection.'
-    : firstRun ? 'Finish setup to install the CS2 connection.' : 'Connect CS2 to install the game update file.';
+    : 'Connect CS2 to install the game update file.';
   message('#detectOut', game, d.gsi_installed ? 'ok' : '');
 }
 async function loadExisting() {
@@ -3149,11 +3166,12 @@ async function loadExisting() {
   advancedSetupVisible = !firstRun;
   syncSetupNavigation();
   $('#settingsTitle').textContent = firstRun ? 'Set up RoundLatch' : 'RoundLatch settings';
+  $('#setupIntro').hidden = !firstRun;
   $('#backToLibrary').hidden = firstRun;
   $('#reviewDeleted').hidden = firstRun;
-  $('#finishBtn').textContent = firstRun ? 'Finish setup' : 'Save settings';
+  $('#finishBtn').textContent = firstRun ? 'Start RoundLatch' : 'Save settings';
   $('#rec_backend').value = r.backend === 'obs' ? 'obs' : 'builtin';
-  $('#rec_preset').value = r.preset || 'medium';
+  $('#rec_preset').value = r.preset || 'light';
   $('#rec_performance').checked = r.prioritize_game_fps !== false;
   $('#audio_source').value = r.audio_source || (r.speaker_audio ? 'desktop' : 'off');
   $('#rec_window').checked = r.window_only === true;
@@ -3265,7 +3283,7 @@ function renderSettings(status, type) {
     : 'CS2 only captures the game on Windows 11. Desktop audio captures the default playback device.';
   $('#audioControls').hidden = obs || audioSource.value === 'off' || (windowOnly && audioSource.value === 'desktop');
   if (!audioMeterVisible() || audioTimer === undefined) refreshAudio();
-  $('#qualityHint').textContent = light ? 'Caps capture at 540p and 24 FPS and skips highlight effects.' :
+  $('#qualityHint').textContent = light ? 'Captures at 24 FPS. Direct GPU capture stays at desktop resolution; software fallback uses 540p. Skips highlight effects.' :
     gpuOnly ? 'Uses native resolution and requires direct GPU capture.' :
     prioritize ? 'Direct GPU capture uses desktop resolution and runs at up to 30 FPS.' : '';
   const replayHelp = obs ? 'Start Replay Buffer in OBS before testing a CS2 replay.' :
@@ -3327,7 +3345,8 @@ function renderSettings(status, type) {
   if (status !== undefined) message('#saveOut', status, type);
   else if (replayShortcutMissing) message('#saveOut', 'Choose a shortcut in Recording or turn it off.', 'err');
   else if (dirty) message('#saveOut', 'Unsaved changes');
-  else message('#saveOut', firstRun ? 'Ready to finish setup' : '');
+  else message('#saveOut', firstRun ? (connectionReady() ? 'Continue through the setup steps.' :
+    'Connect CS2 to enable automatic round highlights.') : '');
 }
 function showInvalidSetting(input, detail) {
   const section = input.closest('[data-settings-panel]').id;
@@ -3665,6 +3684,11 @@ $('#checkReplay').onclick = () => runSettings($('#checkReplay'), 'Starting…', 
 $('#previewBtn').onclick = () => testClip($('#previewBtn'), false);
 $('#testVideo').onerror = () => message('#testOut', 'The test was saved but video playback failed.', 'err');
 $('#finishBtn').onclick = () => runSettings($('#finishBtn'), 'Saving…', async () => {
+  if (firstRun && !connectionReady()) {
+    showSettingsSection('connection');
+    message('#saveOut', 'Connect CS2 before starting RoundLatch.', 'err');
+    return;
+  }
   if (!(await save()) || !firstRun || hasChanges()) return;
   const r = await api('/api/finish-setup', {method:'POST'});
   if (!r.ok) { message('#saveOut', r.error || 'Could not finish setup.', 'err'); return; }

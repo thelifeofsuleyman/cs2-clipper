@@ -734,18 +734,14 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
         if not cfg.get("first_run"):
             return jsonify(ok=True)
         dest = _find_gsi_dir(cfg)
-        restart_required = False
-        warning = ""
-        if dest and not _gsi_is_current(dest, int(cfg.get("engine.gsi_port"))):
-            try:
-                _, restart_required = install_gsi(cfg, dest)
-            except OSError as e:
-                warning = f"Could not connect CS2: {e}"
-                log(warning)
+        if not dest:
+            return jsonify(error="Connect CS2 first. Choose its game\\csgo\\cfg folder in Settings if it was not found."), 409
+        if not _gsi_is_current(dest, int(cfg.get("engine.gsi_port"))):
+            return jsonify(error="Connect CS2 in Settings before starting RoundLatch."), 409
         if error := persist_settings({"first_run": False, "verify_first_replay": True}):
             return error
         engine.restart_recording()  # begin capturing now that setup is done
-        return jsonify(ok=True, restart_required=restart_required, warning=warning)
+        return jsonify(ok=True)
 
     @app.post("/api/verify-replay")
     def api_verify_replay():

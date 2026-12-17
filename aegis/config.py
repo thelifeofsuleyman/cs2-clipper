@@ -46,7 +46,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "recording": {
         "backend": "builtin",          # "builtin" (no OBS) | "obs"
-        "preset": "medium",            # see recorder.PRESETS
+        "preset": "light",             # favor game FPS on new installs; existing choices persist
         "fps": 0,                      # 0 = use the preset's fps
         "encoder": "auto",             # auto | nvenc | amf | qsv | x264
         "capture": "ddagrab",          # desktop capture method

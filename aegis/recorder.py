@@ -100,7 +100,7 @@ def capture_candidates(ffmpeg: str, cfg: Config) -> list[tuple[str, str]]:
         return direct + [("gfxcapture", encoder) for encoder in choices]
     if preset == "gpu_only":
         return [("ddagrab-d3d11", encoder) for encoder in choices if encoder in _D3D11_ENCODERS]
-    prefer_direct = preset != "light" and (cfg.game_fps_priority() or preset == "source")
+    prefer_direct = cfg.game_fps_priority() or preset == "source"
     candidates = []
     for method in methods:
         if method == "ddagrab" and prefer_direct:
@@ -136,9 +136,13 @@ def _encoder_args(encoder: str, bitrate: str, performance: bool = False,
     return ["-c:v", encoder, *rate]
 
 
-def capture_options(cfg: Config, encoder: str) -> tuple[int, int, int, str]:
+def capture_options(cfg: Config, encoder: str, method: str = "") -> tuple[int, int, int, str]:
     preset = cfg.get("recording.preset", "medium")
     if preset == "light":
+        # D3D11 capture stays on the GPU and cannot use the software 540p scale.
+        # Lower the frame rate and bitrate without pulling frames into system RAM.
+        if method in ("ddagrab-d3d11", "gfxcapture-d3d11"):
+            return 0, 0, 24, "6M"
         return PRESETS["light"]
     w, h, fps, bitrate = PRESETS.get(preset, PRESETS["medium"])
     fps = int(cfg.get("recording.fps", fps) or fps)
@@ -561,7 +565,7 @@ class BuiltinRecorder(Recorder):
         bdir = self._bdir
         self._discard_segments()
 
-        w, h, fps, bitrate = capture_options(self.cfg, encoder)
+        w, h, fps, bitrate = capture_options(self.cfg, encoder, method)
         performance = self.cfg.game_fps_priority()
         buffer_secs = max(int(self.cfg.get("recording.buffer_seconds", 45)),
                           HIGHLIGHT_HISTORY,

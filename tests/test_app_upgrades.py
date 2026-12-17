@@ -15,7 +15,8 @@ def test_low_impact_preset_limits_both_hardware_and_cpu_capture(app_client, monk
     assert cfg.game_fps_priority()
     assert recorder.capture_options(cfg, "h264_nvenc") == (960, 540, 24, "3M")
     assert recorder.capture_options(cfg, "libx264") == (960, 540, 24, "3M")
-    assert all(method != "ddagrab-d3d11" for method, _ in recorder.capture_candidates("ffmpeg", cfg))
+    assert recorder.capture_candidates("ffmpeg", cfg)[0] == ("ddagrab-d3d11", "h264_nvenc")
+    assert recorder.capture_options(cfg, "h264_nvenc", "ddagrab-d3d11") == (0, 0, 24, "6M")
     engine.recorder._stage = "ready"
     engine.recorder._proc = SimpleNamespace(poll=lambda: None)
     engine.recorder._encoder = "libx264"
@@ -23,8 +24,11 @@ def test_low_impact_preset_limits_both_hardware_and_cpu_capture(app_client, monk
 
 
 def test_first_replay_check_requires_a_real_shortcut_save(app_client, data_dir, monkeypatch):
+    from aegis import web
     client, cfg, catalog, engine = app_client
     monkeypatch.setattr(engine, "restart_recording", lambda: None)
+    monkeypatch.setattr(web.config, "detect_cs2_cfg_dir", lambda: data_dir)
+    assert client.post("/api/install-gsi", json={}).json["ok"]
     assert client.post("/api/finish-setup").json["ok"]
     assert client.get("/api/status").json["verify_first_replay"]
     verify = "/api/verify-replay"
