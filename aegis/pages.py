@@ -243,6 +243,7 @@ dialog::backdrop{background:#000a}
 #deletedList li p{min-width:0;overflow-wrap:anywhere;margin:0}
 #deletedList li .dialog-actions{flex:none;margin:0}
 #deletedList li .batch-picker{margin:0;flex:1;min-width:0}
+#deletedDialog[data-selecting=true] #deletedList li .dialog-actions{display:none}
 @media (max-width:520px){#deletedList li{align-items:flex-start;flex-direction:column}#deletedList li .dialog-actions{width:100%;justify-content:flex-start}}
 .batch-job{align-items:start}
 .batch-job ul{margin:6px 0 0;padding-left:18px}
@@ -1289,25 +1290,25 @@ function renderMatches(grid, clips, more, previous) {
           (round ? 'Round ' + round : 'Clips without a round') + '</h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
       });
-      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select this match</button>' +
+      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select all clips in this match</button>' +
         sections.join('') + '</div>');
       for (const card of group.querySelectorAll('.card')) bindCard(card);
       const selectMatch = group.querySelector('[data-select-match]');
+      const matchIds = library.filter(clip => clip.match_id === group.dataset.match).map(clip => clip.id);
       const updateMatchSelection = () => {
-        const ids = groups.get(group.dataset.match).map(clip => clip.id);
-        selectMatch.textContent = ids.every(id => selectedForExport.has(id)) ? 'Clear this match' : 'Select this match';
+        selectMatch.textContent = matchIds.every(id => selectedForExport.has(id)) ?
+          'Clear this match' : 'Select all clips in this match';
       };
       group.addEventListener('change', event => { if (event.target.matches('[data-batch-select]')) updateMatchSelection(); });
       updateMatchSelection();
       selectMatch.onclick = () => {
-        const ids = groups.get(group.dataset.match).map(clip => clip.id);
-        const allSelected = ids.every(id => selectedForExport.has(id));
-        for (const id of ids) {
+        const allSelected = matchIds.every(id => selectedForExport.has(id));
+        for (const id of matchIds) {
           if (allSelected) selectedForExport.delete(id);
           else selectedForExport.add(id);
         }
         for (const box of group.querySelectorAll('[data-batch-select]')) box.checked = !allSelected;
-        selectMatch.textContent = allSelected ? 'Select this match' : 'Clear this match';
+        updateMatchSelection();
         renderBatchSelection();
       };
       for (const button of group.querySelectorAll('[data-merge-round]')) {
@@ -1615,6 +1616,7 @@ const selectedDeleted = new Set();
 let deletedBusy = false;
 function renderDeletedSelection() {
   const count = selectedDeleted.size;
+  $('#deletedDialog').dataset.selecting = String(count > 0);
   $('#deletedBulk').hidden = !count;
   $('#deletedSelectedCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');
   $('#selectAllDeleted').textContent = count === deletedClips.length && count ? 'Clear selection' : 'Select all';
@@ -1659,6 +1661,11 @@ async function loadDeletedClips() {
   const result = await api('/api/deleted-clips');
   if (request !== deletedRequest) return;
   if (result.error || !Array.isArray(result.clips)) {
+    deletedClips = [];
+    selectedDeleted.clear();
+    $('#deletedList').replaceChildren();
+    $('#deletedSummary').textContent = '';
+    renderDeletedSelection();
     status.textContent = result.error || 'Could not load deleted clips.';
     retry.hidden = false;
     return;
@@ -3043,6 +3050,7 @@ function syncSetupSteps() {
   }
   const finalStep = section === 'capture-test' && !missing;
   $('#finishBtn').hidden = !finalStep || !connectionReady();
+  if (savedSettings) $('#settingsActions').hidden = $('#finishBtn').hidden && !$('#saveOut').classList.contains('err');
 }
 function syncSetupNavigation() {
   const guided = firstRun && !advancedSetupVisible;
@@ -3338,7 +3346,9 @@ function renderSettings(status, type) {
   if (sharing.textContent !== sharingText) sharing.textContent = sharingText;
   if (!savedSettings) return;
   const dirty = hasChanges();
-  $('#settingsActions').hidden = !firstRun && !dirty && status === undefined;
+  $('#settingsActions').hidden = firstRun
+    ? savedSettings && $('#finishBtn').hidden && type !== 'err'
+    : !dirty && status === undefined;
   $('#finishBtn').disabled = settingsBusy || replayShortcutMissing || (!firstRun && !dirty);
   $('#discardBtn').hidden = !dirty;
   $('#discardBtn').disabled = settingsBusy;

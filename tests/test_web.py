@@ -200,7 +200,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert 'id=setupSteps' in client.get("/setup").get_data(as_text=True)
     assert 'id=resetRefine' in html
     assert '.match-rounds{display:grid;' in html
-    assert 'data-select-match>Select this match</button>' in html
+    assert 'data-select-match>Select all clips in this match</button>' in html
     assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
     assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html
     assert "label ? ' · ' + escape(label) : ''" in html

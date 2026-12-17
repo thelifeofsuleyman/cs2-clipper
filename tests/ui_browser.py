@@ -52,6 +52,26 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+@pytest.mark.parametrize("ui", [(280, 4)], indirect=True)
+def test_compact_window_navigation(ui):
+    page, _ = ui
+    page.goto("/")
+    for tab, title in [("matches", "Matches"), ("collections", "Collections"),
+                       ("favorites", "Favorites"), ("logs", "Activity"),
+                       ("clips", "Clip library")]:
+        page.locator(f'[data-tab="{tab}"]').click()
+        expect(page.locator("#pageTitle")).to_have_text(title)
+        check_width(page)
+    page.locator("#railToggle").click()
+    expect(page.locator("#desktop")).to_have_attribute("data-rail", "expanded")
+    check_width(page)
+    page.locator('#mainNav a').click()
+    for section in ("connection", "recording", "highlights", "storage", "sharing", "capture-test"):
+        page.locator("#settingsSection").select_option(section)
+        expect(page.locator(f"#{section}")).to_be_visible()
+        check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(800, 4)], indirect=True)
 def test_match_bulk_trash_and_deleted_actions(ui):
     page, _ = ui
@@ -86,6 +106,28 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     page.locator("#emptyDeleted").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
     expect(page.locator("#deletedSummary")).to_have_text("No deleted clips.")
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 2)], indirect=True)
+def test_deleted_selection_and_failed_refresh(ui):
+    page, _ = ui
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto("/")
+    first = page.locator("#clipGrid .card").first
+    first.locator(".card-more summary").click()
+    first.locator("[data-delete]").click()
+    page.locator("#openDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(1)
+    page.locator("#deletedList input[type=checkbox]").check()
+    expect(page.locator("#deletedBulk")).to_be_visible()
+    expect(page.locator("#deletedList li .dialog-actions")).to_be_hidden()
+    check_width(page)
+    page.route("**/api/deleted-clips", lambda route: route.fulfill(status=503, json={"error": "Drive unavailable"}))
+    page.evaluate("loadDeletedClips()")
+    expect(page.locator("#deletedList li")).to_have_count(0)
+    expect(page.locator("#deletedBulk")).to_be_hidden()
+    expect(page.locator("#deletedStatus")).to_have_text("Drive unavailable")
     check_width(page)
 
 
@@ -219,6 +261,7 @@ def test_first_run_requires_real_cs2_connection(ui, data_dir):
     cfg.set("first_run", True)
     page.goto("/setup")
     expect(page.locator("#finishBtn")).to_be_hidden()
+    expect(page.locator("#settingsActions")).to_be_hidden()
     expect(page.locator("#setupNext")).to_be_hidden()
     page.locator("#connectBtn").click()
     expect(page.locator("#setupNext")).to_be_visible()
@@ -227,6 +270,7 @@ def test_first_run_requires_real_cs2_connection(ui, data_dir):
         page.locator("#setupNext").click()
     expect(page.locator("#capture-test")).to_be_visible()
     expect(page.locator("#finishBtn")).to_be_visible()
+    expect(page.locator("#settingsActions")).to_be_visible()
     check_width(page)
 
 
