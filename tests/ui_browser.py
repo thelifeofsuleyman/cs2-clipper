@@ -52,6 +52,41 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+@pytest.mark.parametrize("ui", [(280, 4), (390, 4)], indirect=True)
+def test_short_window_tabs_and_settings(ui):
+    page, _ = ui
+    page.set_viewport_size({"width": page.viewport_size["width"], "height": 300})
+    page.goto("/")
+    for tab, title in (("clips", "Clip library"), ("matches", "Matches"),
+                       ("collections", "Collections"), ("favorites", "Favorites"),
+                       ("logs", "Activity")):
+        button = page.locator(f'[data-tab="{tab}"]')
+        button.click()
+        expect(button).to_have_attribute("aria-current", "page")
+        expect(page.locator("#pageTitle")).to_have_text(title)
+        check_width(page)
+    page.locator("#mainNav a").click()
+    for section in ("connection", "recording", "highlights", "storage", "sharing", "capture-test"):
+        page.locator("#settingsSection").select_option(section)
+        expect(page.locator(f"#{section}")).to_be_visible()
+        check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 1)], indirect=True)
+def test_trim_controls_stack_in_small_player(ui):
+    page, _ = ui
+    page.goto("/")
+    page.evaluate("""() => {
+      document.querySelector('#modal').showModal();
+      document.querySelector('#trimEditor').hidden = false;
+      document.querySelector('#trimEditor').open = true;
+    }""")
+    start = page.locator("#trimStart").bounding_box()
+    end = page.locator("#trimEnd").bounding_box()
+    assert end["y"] > start["y"] + start["height"]
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(280, 4)], indirect=True)
 def test_compact_window_navigation(ui):
     page, _ = ui
@@ -163,6 +198,24 @@ def test_batch_trash_explains_favorite_protection(ui):
     check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(320, 4)], indirect=True)
+def test_hiding_batch_checkboxes_keeps_selection(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    toggle = page.locator("#toggleClipSelection")
+    toggle.click()
+    page.locator("#clipGrid .card").first.locator("[data-batch-select]").check()
+    expect(page.locator("#batchSelection")).to_be_visible()
+    expect(toggle).to_have_text("Hide checkboxes")
+    toggle.click()
+    expect(page.locator("#batchSelection")).to_be_visible()
+    expect(toggle).to_have_text("Select clips")
+    toggle.click()
+    expect(page.locator("#clipGrid [data-batch-select]:checked")).to_have_count(1)
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(320, 4), (800, 4)], indirect=True)
 def test_card_more_is_anchored_without_moving_grid(ui):
     page, _ = ui
@@ -180,6 +233,27 @@ def test_card_more_is_anchored_without_moving_grid(ui):
     more.locator("summary").press("Escape")
     expect(more).not_to_have_attribute("open", "")
     expect(more.locator("summary")).to_be_focused()
+    more.locator("summary").click()
+    more.locator("[data-fav]").focus()
+    page.evaluate("window.dispatchEvent(new Event('resize'))")
+    expect(more).not_to_have_attribute("open", "")
+    expect(more.locator("summary")).to_be_focused()
+
+
+@pytest.mark.parametrize("ui", [(390, 4)], indirect=True)
+def test_share_dialog_in_short_window(ui):
+    page, _ = ui
+    page.set_viewport_size({"width": 390, "height": 300})
+    page.goto("/")
+    page.locator("#clipGrid .card [data-share]").first.click()
+    dialog = page.locator("#shareDialog")
+    expect(dialog).to_be_visible()
+    assert dialog.evaluate("el => el.getBoundingClientRect().height <= innerHeight - 20")
+    expect(page.locator("#downloadClip")).to_be_visible()
+    page.locator("#shareCopySummary").click()
+    expect(page.locator("#prepareCopy")).to_be_visible()
+    page.locator("#closeShare").click()
+    expect(dialog).to_be_hidden()
 
 
 @pytest.mark.parametrize("ui", [(320, 2)], indirect=True)
@@ -260,6 +334,7 @@ def test_library(ui):
             find("#closeShare").click()
             rounds = find(".match-round")
             expect(rounds).to_have_count(4)
+            expect(rounds.first.locator(".round-count")).to_have_text("1 clip")
             if page.viewport_size["width"] >= 1440:
                 assert rounds.nth(2).bounding_box()["y"] == rounds.first.bounding_box()["y"]
         if tab == "logs":

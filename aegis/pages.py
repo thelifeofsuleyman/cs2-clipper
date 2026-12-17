@@ -132,6 +132,7 @@ dialog::backdrop{background:#000a}
 .trim-timeline{position:relative;height:5px;background:var(--line2);border-radius:5px;margin:16px 0}
 .trim-timeline span{position:absolute;height:100%;background:var(--accent);border-radius:5px}
 .trim-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+@media(max-width:520px){.trim-grid{grid-template-columns:minmax(0,1fr)}}
 .trim-edge{display:grid;gap:7px}
 .trim-edge label{display:flex;justify-content:space-between;gap:5px;color:var(--muted)}
 .trim-edge output{color:var(--txt);font-variant-numeric:tabular-nums}
@@ -140,6 +141,7 @@ dialog::backdrop{background:#000a}
 .trim-status{color:var(--muted);margin:8px 0 0}
 .trim-status:empty{display:none}
 .share-copy{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+#shareDialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .share-copy summary{cursor:pointer;font-weight:600}
 .share-copy[open] summary{margin-bottom:8px}
 .share-copy p{margin:8px 0}
@@ -212,6 +214,7 @@ dialog::backdrop{background:#000a}
 .match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
 .match-round{min-width:0;container-type:inline-size}
 .match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
+.match-round h3 .round-count{font-size:12px;font-weight:500;color:var(--muted)}
 .match-round h3::after{content:"";flex:1;height:1px;background:var(--line)}
 .match-round>[data-merge-round]{margin-bottom:8px;max-width:100%;white-space:normal}
 .match-round>.sub{display:block;margin-bottom:8px}
@@ -1292,7 +1295,8 @@ function renderMatches(grid, clips, more, previous) {
             (hidden === 1 ? ' clip hidden by filters.' : ' clips hidden by filters.') + '</span>';
         }
         return '<section class=match-round><h3>' +
-          (round ? 'Round ' + round : 'Clips without a round') + '</h3>' + merge +
+          (round ? 'Round ' + round : 'Clips without a round') +
+          ' <span class=round-count>' + entries.length + (entries.length === 1 ? ' clip' : ' clips') + '</span></h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
       });
       group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select all clips in this match</button>' +
@@ -1533,12 +1537,15 @@ function bindCard(card) {
 document.addEventListener('click', event => {
   for (const menu of $$('.card-more[open]')) if (!menu.contains(event.target)) menu.open = false;
 });
-window.addEventListener('scroll', () => {
-  for (const menu of $$('.card-more[open]')) menu.open = false;
-}, {passive:true});
-window.addEventListener('resize', () => {
-  for (const menu of $$('.card-more[open]')) menu.open = false;
-});
+function closeCardMenusForViewportChange() {
+  for (const menu of $$('.card-more[open]')) {
+    if (menu.contains(document.activeElement) && document.activeElement !== menu.querySelector('summary'))
+      menu.querySelector('summary').focus({preventScroll:true});
+    menu.open = false;
+  }
+}
+window.addEventListener('scroll', closeCardMenusForViewportChange, {passive:true});
+window.addEventListener('resize', closeCardMenusForViewportChange);
 function allCollections() {
   collectionNames ??= [...new Set(library.flatMap(clip => clip.collections || []))].sort((a, b) => a.localeCompare(b));
   return collectionNames;
@@ -1792,7 +1799,7 @@ const toggleClipSelection = $('#toggleClipSelection');
 function showExportSelection(show) {
   $('#clipGrid').toggleAttribute('data-export-selection', show);
   toggleClipSelection.setAttribute('aria-pressed', String(show));
-  toggleClipSelection.textContent = show ? 'Done selecting' : 'Select clips';
+  toggleClipSelection.textContent = show ? 'Hide checkboxes' : 'Select clips';
 }
 toggleClipSelection.onclick = () => showExportSelection(toggleClipSelection.getAttribute('aria-pressed') !== 'true');
 
