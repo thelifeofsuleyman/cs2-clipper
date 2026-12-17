@@ -93,6 +93,8 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
 .card-more summary{display:list-item;cursor:pointer;color:var(--muted)}
 .card-more summary:hover,.card-more[open] summary{color:var(--txt)}
 .card-more-actions{display:flex;flex-wrap:wrap;gap:4px;padding-top:4px}
+.card-more[open] .card-more-actions{position:fixed;z-index:45;display:grid;min-width:170px;max-width:min(230px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:6px;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--shadow)}
+.card-more[open] .card-more-actions button{text-align:left;width:100%}
 .card-more-actions .danger{color:var(--warn)}
 .fav{color:var(--muted)}.fav.on{color:var(--warn)}.fav.on .ico{fill:var(--warn)}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:48px 20px;
@@ -237,8 +239,9 @@ dialog::backdrop{background:#000a}
 .batch-picker{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:12px;color:var(--muted)}
 .batch-picker input{width:16px;height:16px;accent-color:var(--accent)}
 .deleted-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0}
+#deletedDialog[open]{max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
 .deleted-toolbar .dialog-actions{margin:0}
-#deletedList{list-style:none;margin:12px 0;padding:0;max-height:min(52vh,440px);overflow:auto}
+#deletedList{list-style:none;margin:12px 0;padding:0;min-height:0;max-height:min(52vh,440px);overflow:auto}
 #deletedList li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 #deletedList li p{min-width:0;overflow-wrap:anywhere;margin:0}
 #deletedList li .dialog-actions{flex:none;margin:0}
@@ -1142,8 +1145,10 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   if (collections) {
     const select = $('#selectCollection');
     select.disabled = !clips.length;
-    select.textContent = 'Select all';
-    select.setAttribute('aria-label', query ? 'Select all search results' : 'Select all collection clips');
+    const allSelected = clips.length > 0 && clips.every(clip => selectedForExport.has(clip.id));
+    select.textContent = allSelected ? 'Clear selection' : 'Select all';
+    select.setAttribute('aria-label', allSelected ? 'Clear selected collection clips' :
+      query ? 'Select all search results' : 'Select all collection clips');
     select.onclick = () => selectCollectionClips(clips);
   }
   exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
@@ -1392,6 +1397,18 @@ function bindCard(card) {
   const rename = card.querySelector('[data-rename]');
   const more = card.querySelector('.card-more');
   const moreButton = more.querySelector('summary');
+  const positionMore = () => {
+    if (!more.open) return;
+    const panel = more.querySelector('.card-more-actions');
+    const anchor = moreButton.getBoundingClientRect();
+    const width = Math.min(230, innerWidth - 16);
+    panel.style.width = width + 'px';
+    panel.style.left = Math.max(8, Math.min(anchor.left, innerWidth - width - 8)) + 'px';
+    const height = panel.getBoundingClientRect().height;
+    panel.style.top = (innerHeight - anchor.bottom >= height + 8 || anchor.top < height + 8 ?
+      Math.min(anchor.bottom + 4, innerHeight - height - 8) : anchor.top - height - 4) + 'px';
+  };
+  more.addEventListener('toggle', positionMore);
   const play = card.querySelector('[data-play]');
   more.onkeydown = event => {
     if (event.key !== 'Escape' || !more.open) return;
@@ -1513,6 +1530,15 @@ function bindCard(card) {
   };
 }
 
+document.addEventListener('click', event => {
+  for (const menu of $$('.card-more[open]')) if (!menu.contains(event.target)) menu.open = false;
+});
+window.addEventListener('scroll', () => {
+  for (const menu of $$('.card-more[open]')) menu.open = false;
+}, {passive:true});
+window.addEventListener('resize', () => {
+  for (const menu of $$('.card-more[open]')) menu.open = false;
+});
 function allCollections() {
   collectionNames ??= [...new Set(library.flatMap(clip => clip.collections || []))].sort((a, b) => a.localeCompare(b));
   return collectionNames;
@@ -1600,9 +1626,10 @@ $('#collectionFilter').onchange = event => {
 };
 function selectCollectionClips(clips) {
   const ids = clips.map(clip => clip.id);
+  const allSelected = ids.length > 0 && ids.every(id => selectedForExport.has(id));
   selectedForExport.clear();
-  for (const id of ids) selectedForExport.add(id);
-  showExportSelection(true);
+  if (!allSelected) for (const id of ids) selectedForExport.add(id);
+  showExportSelection(!allSelected);
   renderClips();
 }
 
@@ -2632,7 +2659,7 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 #settingResults:empty{display:none}
 .step :is(input,select,summary,button){scroll-margin-block:110px}
 .settings-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
-.settings-nav{position:sticky;top:83px;display:grid;gap:5px}
+.settings-nav{position:sticky;top:83px;display:grid;gap:5px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain}
 .settings-section-picker{display:none}
 .setup-steps{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .setup-steps a{display:inline-flex;align-items:center;min-height:36px;font-weight:600;color:var(--txt)}

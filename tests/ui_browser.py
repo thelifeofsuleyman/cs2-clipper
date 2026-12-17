@@ -98,6 +98,21 @@ def test_tab_filters_survive_navigation_and_settings(ui):
     check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(390, 4)], indirect=True)
+def test_collection_select_all_can_be_cleared(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="collections"]').click()
+    select = page.locator("#selectCollection")
+    select.click()
+    expect(select).to_have_text("Clear selection")
+    expect(page.locator("#batchSelection")).to_be_visible()
+    select.click()
+    expect(select).to_have_text("Select all")
+    expect(page.locator("#batchSelection")).to_be_hidden()
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(800, 4)], indirect=True)
 def test_match_bulk_trash_and_deleted_actions(ui):
     page, _ = ui
@@ -146,6 +161,25 @@ def test_batch_trash_explains_favorite_protection(ui):
     expect(button).to_be_disabled()
     expect(button).to_have_text("Unstar 1 favorite to trash")
     check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 4), (800, 4)], indirect=True)
+def test_card_more_is_anchored_without_moving_grid(ui):
+    page, _ = ui
+    page.goto("/")
+    cards = page.locator("#clipGrid .card")
+    before = cards.nth(2).bounding_box()["y"]
+    more = cards.first.locator(".card-more")
+    more.locator("summary").click()
+    expect(more).to_have_attribute("open", "")
+    assert cards.nth(2).bounding_box()["y"] == before
+    assert more.locator(".card-more-actions").evaluate("el => {const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}")
+    page.locator("#pageTitle").click()
+    expect(more).not_to_have_attribute("open", "")
+    more.locator("summary").click()
+    more.locator("summary").press("Escape")
+    expect(more).not_to_have_attribute("open", "")
+    expect(more.locator("summary")).to_be_focused()
 
 
 @pytest.mark.parametrize("ui", [(320, 2)], indirect=True)
@@ -248,6 +282,18 @@ def test_library(ui):
     expect(find("#backToLibrary")).to_contain_text("Activity")
     find("#backToLibrary").click()
     expect(find("#pageTitle")).to_have_text("Activity")
+
+
+@pytest.mark.parametrize("ui", [(800, 0)], indirect=True)
+def test_settings_navigation_in_short_window(ui):
+    page, _ = ui
+    page.set_viewport_size({"width": 800, "height": 300})
+    page.goto("/setup")
+    nav = page.locator("#settingsNav")
+    assert nav.evaluate("el => el.scrollHeight > el.clientHeight")
+    nav.locator('a[href="#capture-test"]').click()
+    expect(page.locator("#capture-test")).to_be_visible()
+    check_width(page)
 
 
 @pytest.mark.parametrize("ui", [(320, 4), (390, 4), (800, 4), (1440, 4)], indirect=True)
