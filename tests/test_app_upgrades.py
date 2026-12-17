@@ -6,6 +6,11 @@ from aegis import media, recorder, update
 from aegis.clips import Catalog, Clip
 
 
+def test_new_install_keeps_30_fps_default(cfg):
+    assert cfg.get("recording.preset") == "medium"
+    assert recorder.capture_options(cfg, "h264_nvenc")[2] == 30
+
+
 def test_low_impact_preset_limits_both_hardware_and_cpu_capture(app_client, monkeypatch):
     client, cfg, _, engine = app_client
     assert client.post("/api/config", json={"recording": {"preset": "light"}}).status_code == 200
@@ -15,8 +20,7 @@ def test_low_impact_preset_limits_both_hardware_and_cpu_capture(app_client, monk
     assert cfg.game_fps_priority()
     assert recorder.capture_options(cfg, "h264_nvenc") == (960, 540, 24, "3M")
     assert recorder.capture_options(cfg, "libx264") == (960, 540, 24, "3M")
-    assert recorder.capture_candidates("ffmpeg", cfg)[0] == ("ddagrab-d3d11", "h264_nvenc")
-    assert recorder.capture_options(cfg, "h264_nvenc", "ddagrab-d3d11") == (0, 0, 24, "6M")
+    assert all(method != "ddagrab-d3d11" for method, _ in recorder.capture_candidates("ffmpeg", cfg))
     engine.recorder._stage = "ready"
     engine.recorder._proc = SimpleNamespace(poll=lambda: None)
     engine.recorder._encoder = "libx264"

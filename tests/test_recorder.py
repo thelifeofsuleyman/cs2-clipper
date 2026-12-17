@@ -138,7 +138,6 @@ def test_builtin_save_without_capture_returns_none(cfg, tmp_path):
 
 @pytest.mark.parametrize("prioritize_fps", [False, True])
 def test_live_replay_mux_respects_game_fps_setting(cfg, tmp_path, monkeypatch, prioritize_fps):
-    cfg.set("recording.preset", "medium")
     cfg.set("recording.prioritize_game_fps", prioritize_fps)
     rec = recorder.BuiltinRecorder(cfg)
     rec._proc = SimpleNamespace(poll=lambda: None)

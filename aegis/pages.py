@@ -2735,9 +2735,9 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     <div class=row><label for=rec_performance>Prioritize game FPS<small>Caps recording at 30 FPS and skips highlight effects.</small></label><input type=checkbox id=rec_performance checked></div>
     <details id=qualityDetails><summary>Advanced capture settings</summary>
     <div class=row><label for=rec_preset>Quality preset<small id=qualityHint></small></label><select id=rec_preset>
-      <option value=light>Low impact · 24 fps</option>
+      <option value=light>Low impact · 540p at 24 fps</option>
       <option value=gpu_only>Direct GPU only · up to 30 fps</option>
-      <option value=low>720p · 30 fps</option><option value=medium>900p · 30 fps</option>
+      <option value=low>720p · 30 fps</option><option value=medium selected>900p · 30 fps</option>
       <option value=high>1080p · 60 fps</option><option value=source>Native · 60 fps</option>
     </select></div>
     <div class=row><label for=rec_compact>Compact recording<small>Smaller files with the same resolution and frame rate. Fine detail may change.</small></label><input type=checkbox id=rec_compact></div>
@@ -3171,7 +3171,7 @@ async function loadExisting() {
   $('#reviewDeleted').hidden = firstRun;
   $('#finishBtn').textContent = firstRun ? 'Start RoundLatch' : 'Save settings';
   $('#rec_backend').value = r.backend === 'obs' ? 'obs' : 'builtin';
-  $('#rec_preset').value = r.preset || 'light';
+  $('#rec_preset').value = r.preset || 'medium';
   $('#rec_performance').checked = r.prioritize_game_fps !== false;
   $('#audio_source').value = r.audio_source || (r.speaker_audio ? 'desktop' : 'off');
   $('#rec_window').checked = r.window_only === true;
@@ -3283,7 +3283,7 @@ function renderSettings(status, type) {
     : 'CS2 only captures the game on Windows 11. Desktop audio captures the default playback device.';
   $('#audioControls').hidden = obs || audioSource.value === 'off' || (windowOnly && audioSource.value === 'desktop');
   if (!audioMeterVisible() || audioTimer === undefined) refreshAudio();
-  $('#qualityHint').textContent = light ? 'Captures at 24 FPS. Direct GPU capture stays at desktop resolution; software fallback uses 540p. Skips highlight effects.' :
+  $('#qualityHint').textContent = light ? 'Caps capture at 540p and 24 FPS and skips highlight effects.' :
     gpuOnly ? 'Uses native resolution and requires direct GPU capture.' :
     prioritize ? 'Direct GPU capture uses desktop resolution and runs at up to 30 FPS.' : '';
   const replayHelp = obs ? 'Start Replay Buffer in OBS before testing a CS2 replay.' :
