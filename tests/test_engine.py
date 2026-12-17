@@ -174,7 +174,8 @@ def test_min_kills_gate_skips_solo(cfg):
     assert eng.recorder.calls == 0
     assert eng.catalog.list() == []
 
-def test_competitive_round_groups_widely_spaced_kills_after_spectating(cfg, monkeypatch):
+@pytest.mark.parametrize("end_round_index", [3, 4])
+def test_competitive_round_groups_widely_spaced_kills_after_spectating(cfg, monkeypatch, end_round_index):
     engine = Engine(cfg, Catalog())
     engine.recorder = FakeRecorder()
     now = time.monotonic()
@@ -201,7 +202,9 @@ def test_competitive_round_groups_widely_spaced_kills_after_spectating(cfg, monk
     assert not timers
     assert engine.status()["pending_kills"] == 2
 
-    payload(10, phase="over", round_index=4, player="teammate")
+    payload(10, phase="over", round_index=1, player="teammate")
+    assert not timers
+    payload(10, phase="over", round_index=end_round_index, player="teammate")
     assert len(timers) == 1
     now += timers[0].interval
     timers[0].function()

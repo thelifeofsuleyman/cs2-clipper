@@ -159,7 +159,10 @@ class Engine:
             if spectating or type(current_kills) is not int or current_kills < 0:
                 if (round_complete and self._last_mode in ROUND_MODES and self._kill_events
                         and self._kill_events[-1][2] > 0 and self._timer_token is None
-                        and (round_n is None or max(1, round_n) == self._kill_events[-1][2])
+                        # CS2 may report the zero-based round that just ended or
+                        # advance map.round before the spectated update arrives.
+                        and (round_n is None or self._kill_events[-1][2]
+                             in (max(1, round_n), round_n + 1))
                         and (not map_name or map_name == self._last_map)):
                     self._arm_timer(max(2, self.cfg.highlight_padding()[1]))
                 return
