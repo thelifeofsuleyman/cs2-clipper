@@ -268,6 +268,13 @@ dialog::backdrop{background:#000a}
 .app-health dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px}
 .app-health dd{margin:0;font-size:20px}
 .app-health dt,.app-health p{color:var(--muted)}
+.diagnosis{margin:0 0 18px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
+.diagnosis-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.diagnosis h2{margin:0;font-size:17px}.diagnosis p{margin:5px 0 0;color:var(--muted)}
+.diagnosis-list{display:grid;gap:10px;margin-top:14px}
+.diagnosis-item{padding:12px;border:1px solid var(--line);border-radius:var(--r);overflow-wrap:anywhere}
+.diagnosis-item strong{display:block}.diagnosis-item .settings-link{display:inline-block;margin-top:9px}
+#diagnosisAction:empty{display:none}
 .kill-timeline{margin:10px 0 14px;color:var(--muted);font-size:13px}
 .kill-track{position:relative;margin:6px 12px 0;height:26px}
 .kill-track::before{content:'';position:absolute;inset:11px 0 auto;height:4px;
@@ -501,6 +508,13 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   </section>
 
   <section data-panel=logs hidden>
+    <section class=diagnosis aria-labelledby=diagnosisHeading>
+      <div class=diagnosis-head><div><h2 id=diagnosisHeading>Recording check</h2>
+        <p id=diagnosisSummary role=status>Checking your setup…</p></div>
+        <button class=ghost id=refreshDiagnosis type=button>Check again</button></div>
+      <div class=diagnosis-list id=diagnosisList></div>
+      <p id=diagnosisAction role=status></p>
+    </section>
     <div class=bar>
       <h2>Recorder log</h2>
       <div class=library-tools>
@@ -753,6 +767,7 @@ function openTab(tab) {
   if (tab === 'logs') {
     if (previous !== tab) window.scrollTo(0, libraryViews.get(tab)?.scroll ?? 0);
     loadLogs();
+    loadDiagnostics();
     loadAppHealth();
     return;
   }
@@ -766,7 +781,7 @@ function openTab(tab) {
   loadClips();
 }
 for (const b of $$('.rail button[data-tab]')) b.onclick = () => openTab(b.dataset.tab);
-for (const link of settingsLinks) link.addEventListener('click', () => {
+function rememberDashboardView() {
   try {
     sessionStorage.setItem(returnViewKey, JSON.stringify({
       tab:activePage, filters:libraryFilters.map(id => $(id).value),
@@ -776,7 +791,8 @@ for (const link of settingsLinks) link.addEventListener('click', () => {
       logFollow:activePage === 'logs' ? atLatestLog() : undefined
     }));
   } catch {}
-});
+}
+for (const link of settingsLinks) link.addEventListener('click', rememberDashboardView);
 
 let statusRequestPending = false;
 async function loadStatus() {
@@ -2162,6 +2178,77 @@ $('#sendClip').onclick = () => busy($('#sendClip'), 'Sending…', async () => {
   await loadClips();
 });
 let logsRequestPending = false;
+let diagnosisRequestPending = false;
+let diagnosisCheckedAt = 0;
+function renderDiagnostics(report) {
+    if (report.error || !Array.isArray(report.checks)) {
+      const previous = $('#diagnosisList').childElementCount ? ' Previous results remain below.' : '';
+      $('#diagnosisSummary').textContent = (report.error || 'Could not check the recording setup.') + previous;
+      return;
+    }
+    diagnosisCheckedAt = Date.now();
+    const checks = report.checks;
+    $('#diagnosisSummary').textContent = checks.length
+      ? checks.length + (checks.length === 1 ? ' issue needs attention.' : ' issues need attention.')
+      : report.capture?.state === 'starting' ? 'Starting the replay buffer…'
+      : report.capture?.state === 'paused_window' ? 'Capture is paused until you return to CS2.'
+      : report.cs2_running && report.game_updates_connected && report.automatic_highlights === false
+        ? 'All set for manual replays. Automatic highlights are off for this match or mode.'
+      : report.cs2_running && report.game_updates_connected
+        ? 'All set. CS2 is sending game updates.'
+        : 'All set. Launch CS2 when you are ready to record.';
+    const list = $('#diagnosisList');
+    list.replaceChildren();
+    for (const check of checks) {
+      const item = document.createElement('div');
+      item.className = 'diagnosis-item';
+      const title = document.createElement('strong');
+      title.textContent = check.title;
+      const detail = document.createElement('p');
+      detail.textContent = check.detail;
+      const action = document.createElement('a');
+      action.className = 'settings-link';
+      const settingsUrl = new URL(check.href, location.href);
+      settingsUrl.searchParams.set('from', 'logs');
+      action.href = settingsUrl.pathname + settingsUrl.search + settingsUrl.hash;
+      action.textContent = check.code === 'connection_file' && check.action === 'Repair connection'
+        ? 'Connection settings' : check.action;
+      action.addEventListener('click', rememberDashboardView);
+      item.append(title, detail, action);
+      if (check.code === 'connection_file' && check.action === 'Repair connection') {
+        const repair = document.createElement('button');
+        repair.type = 'button';
+        repair.className = 'primary';
+        repair.textContent = 'Repair connection';
+        repair.onclick = async () => {
+          repair.disabled = true;
+          const result = await api('/api/install-gsi', jsonPost({cs2_cfg_dir:''}));
+          $('#diagnosisAction').textContent = result.ok
+            ? (result.restart_required && report.cs2_running
+              ? 'Connection file repaired. Close CS2 completely and launch it again.'
+              : 'Connection file is ready. Check again after CS2 sends game updates.')
+            : (result.error || 'Could not repair the CS2 connection. Open Connection settings.');
+          await loadDiagnostics(true);
+          repair.disabled = false;
+        };
+        item.append(repair);
+      }
+      list.append(item);
+    }
+}
+async function loadDiagnostics(force = false) {
+  if (diagnosisRequestPending || (!force && Date.now() - diagnosisCheckedAt < 20000)) return;
+  diagnosisRequestPending = true;
+  const button = $('#refreshDiagnosis');
+  button.disabled = true;
+  try {
+    renderDiagnostics(await api('/api/diagnostics', {}, 8000));
+  } finally {
+    diagnosisRequestPending = false;
+    button.disabled = false;
+  }
+}
+$('#refreshDiagnosis').onclick = () => loadDiagnostics(true);
 const logBox = $('#logBox');
 const logStatus = $('#logStatus');
 const retryLogs = $('#retryLogs');
@@ -2314,6 +2401,7 @@ $('#copyHealth').onclick = () => busy($('#copyHealth'), '', async () => {
 
 $('#copyDiagnostics').onclick = () => busy($('#copyDiagnostics'), 'Copying…', async () => {
   const diagnostics = await api('/api/diagnostics');
+  renderDiagnostics(diagnostics);
   if (diagnostics.error) { toast(diagnostics.error); return; }
   const copied = await copyReport(diagnostics, $('#diagnosticCopy'));
   toast(copied ? 'Recorder diagnostics copied.' : 'Copy the diagnostics from the text box with Ctrl+C.');
@@ -2621,7 +2709,7 @@ let backgrounded = false;
 function refreshVisibleDashboard() {
   if (document.hidden || backgrounded) return;
   loadStatus();
-  if (activePage === 'logs') loadLogs();
+  if (activePage === 'logs') { loadLogs(); loadDiagnostics(); }
   else {
     loadClips();
     if (exportsPage()) loadBatchJobs();

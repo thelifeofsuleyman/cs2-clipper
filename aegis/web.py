@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import secrets
+import sys
 import tempfile
 import threading
 import time
@@ -132,6 +133,9 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
     def api_diagnostics():
         status = engine.status()
         recorder_status = status["recorder"]
+        cs2_dir = _find_gsi_dir(cfg)
+        gsi_installed = bool(cs2_dir and _gsi_is_current(cs2_dir, int(cfg.get("engine.gsi_port"))))
+        game_running = _cs2_running()
         return jsonify(
             version=__version__,
             capture={key: recorder_status[key] for key in
@@ -139,6 +143,10 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
                      if key in recorder_status},
             buffer_ready=status["replay_available"],
             game_updates_connected=status["gsi_connected"],
+            automatic_highlights=status.get("automatic_highlights"),
+            cs2_running=game_running,
+            connection_file_installed=gsi_installed,
+            checks=_diagnostic_checks(status, game_running, gsi_installed, bool(cs2_dir)),
             prioritize_game_fps=cfg.game_fps_priority(),
             this_session=engine.replay_metrics(),
         )
@@ -849,6 +857,81 @@ def _clip_json(c) -> dict:
 
 
 _GSI_FILENAME = "gamestate_integration_aegis_clipper.cfg"
+
+
+def _cs2_running() -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        from .winprocess import is_running
+        return is_running("cs2.exe")
+    except OSError:
+        return False
+
+
+def _diagnostic_checks(status: dict, game_running: bool, gsi_installed: bool,
+                       game_found: bool) -> list[dict[str, str]]:
+    """Turn local recorder signals into concise, non-sensitive next steps."""
+    checks = []
+
+    def issue(code: str, title: str, detail: str, action: str, href: str) -> None:
+        checks.append(dict(code=code, title=title, detail=detail, action=action, href=href))
+
+    if not gsi_installed:
+        detail = ("RoundLatch found CS2, but its game update file is missing or out of date. "
+                  "Repair the connection, then restart CS2 if it is open." if game_found else
+                  "RoundLatch could not find the CS2 folder. Select its cfg folder in Connection settings.")
+        issue("connection_file", "Automatic highlights are not connected", detail,
+              "Repair connection" if game_found else "Find CS2 folder", "/setup#connection")
+    elif game_running and not status.get("gsi_connected"):
+        issue("game_updates", "CS2 is not sending game updates",
+              "Manual replays can still work, but automatic kills need game updates. Close CS2 completely and launch it again. If this stays disconnected, repair the connection in Settings.",
+              "Connection settings", "/setup#connection")
+
+    rec = status.get("recorder") or {}
+    if rec.get("backend") == "obs":
+        if rec.get("obs_connected") is False:
+            issue("obs_connection", "OBS is disconnected",
+                  "Open OBS and check its WebSocket connection in Recording settings.",
+                  "Recording settings", "/setup#recording")
+        elif not rec.get("capturing"):
+            issue("obs_buffer", "OBS Replay Buffer is off",
+                  "Start the Replay Buffer in OBS so RoundLatch can save clips.",
+                  "Recording settings", "/setup#recording")
+    elif rec.get("state") == "error":
+        issue("capture", "Recording could not start",
+              "Run Test recording for a specific error, then review the recorder log below.",
+              "Test recording", "/setup#capture-test")
+    elif (game_running and rec.get("backend") == "builtin" and
+          rec.get("state") not in ("starting", "paused_window") and
+          not status.get("replay_available")):
+        issue("buffer", "Replay buffer is not ready",
+              "Open Recording settings and run Test recording. Check the recorder log below if it fails.",
+              "Test recording", "/setup#capture-test")
+
+    if rec.get("save_error"):
+        issue("save", "The last replay could not be saved",
+              "Check available space and the clip folder, then try Save replay again.",
+              "Storage settings", "/setup#storage")
+    if rec.get("audio_source") not in (None, "off") and rec.get("audio") == "unavailable":
+        issue("audio", "Recording audio is unavailable",
+              "Check the selected audio source and run the audio preview in Recording settings.",
+              "Recording settings", "/setup#recording")
+    elif rec.get("audio_warning") and "default playback device" in rec["audio_warning"].lower():
+        issue("audio_device", "Playback device changed",
+              "Select your current audio source and run the audio preview in Recording settings.",
+              "Recording settings", "/setup#recording")
+
+    storage = status.get("storage") or {}
+    if any((storage.get(name) or {}).get("available") is False for name in ("clips", "buffer")):
+        issue("storage_folder", "A recording folder is unavailable",
+              "Check the clip folder and replay buffer location in Storage settings.",
+              "Storage settings", "/setup#storage")
+    elif any((storage.get(name) or {}).get("low") for name in ("clips", "buffer")):
+        issue("storage_space", "Recording space is low",
+              "Free space on the recording drive or choose another clip folder.",
+              "Storage settings", "/setup#storage")
+    return checks
 
 
 def _find_gsi_dir(cfg: Config) -> Path | None:

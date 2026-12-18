@@ -498,6 +498,74 @@ def test_settings_navigation_in_short_window(ui):
     check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(390, 0)], indirect=True)
+def test_activity_shows_specific_problem_and_repairs_connection(ui):
+    page, _ = ui
+    calls = [0]
+
+    def diagnostics(route):
+        calls[0] += 1
+        check = ({"code": "connection_file", "title": "Automatic highlights are not connected",
+                  "detail": "Repair the connection, then restart CS2.",
+                  "action": "Repair connection", "href": "/setup#connection"}
+                 if calls[0] == 1 else
+                 {"code": "game_updates", "title": "CS2 is not sending game updates",
+                  "detail": "Close CS2 completely and launch it again.",
+                  "action": "Connection settings", "href": "/setup#connection"})
+        route.fulfill(json={"checks": [check], "cs2_running": True,
+                            "game_updates_connected": False})
+
+    page.route("**/api/diagnostics", diagnostics)
+    page.route("**/api/install-gsi", lambda route: route.fulfill(
+        json={"ok": True, "restart_required": True}))
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisSummary")).to_have_text("1 issue needs attention.")
+    expect(page.locator("#diagnosisList")).to_contain_text("Automatic highlights are not connected")
+    expect(page.locator("#diagnosisList a")).to_have_attribute("href", "/setup?from=logs#connection")
+    page.get_by_role("button", name="Repair connection").click()
+    expect(page.locator("#diagnosisAction")).to_contain_text("Close CS2 completely")
+    expect(page.locator("#diagnosisList")).to_contain_text("CS2 is not sending game updates")
+    check_width(page)
+    page.locator("#diagnosisList a").click()
+    expect(page.locator("#connection")).to_be_visible()
+    page.locator("#backToLibrary").click()
+    expect(page.locator("#pageTitle")).to_have_text("Activity")
+
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_reports_all_set_and_excluded_highlights(ui):
+    page, _ = ui
+    page.route("**/api/diagnostics", lambda route: route.fulfill(json={
+        "checks": [], "cs2_running": True, "game_updates_connected": True,
+        "automatic_highlights": False, "capture": {"state": "ready"}}))
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisSummary")).to_contain_text("All set for manual replays")
+    expect(page.locator("#diagnosisList")).to_be_empty()
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 0)], indirect=True)
+def test_copy_diagnostics_refreshes_the_visible_check(ui):
+    page, _ = ui
+    calls = [0]
+
+    def diagnostics(route):
+        calls[0] += 1
+        checks = ([{"code": "game_updates", "title": "CS2 is not sending game updates",
+                    "detail": "Restart CS2.", "action": "Connection settings",
+                    "href": "/setup#connection"}] if calls[0] == 1 else [])
+        route.fulfill(json={"checks": checks, "cs2_running": True,
+                            "game_updates_connected": calls[0] > 1,
+                            "automatic_highlights": True})
+
+    page.route("**/api/diagnostics", diagnostics)
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisSummary")).to_have_text("1 issue needs attention.")
+    page.locator("#copyDiagnostics").click()
+    expect(page.locator("#diagnosisSummary")).to_contain_text("All set")
+    assert calls[0] == 2
+
+
 @pytest.mark.parametrize("ui", [(390, 0), (800, 0)], indirect=True)
 def test_settings_sections_at_large_zoom(ui):
     page, _ = ui

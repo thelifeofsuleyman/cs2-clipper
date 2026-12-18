@@ -427,6 +427,49 @@ def test_diagnostics_only_reports_allowlisted_session_metrics(app_client, monkey
     assert "private local path" not in str(report)
 
 
+def test_diagnostics_explains_missing_updates_and_repair(app_client, monkeypatch):
+    from pathlib import Path
+    from aegis import web
+    client, _, _, engine = app_client
+    monkeypatch.setattr(web, "_find_gsi_dir", lambda _: Path("C:/cs2/cfg"))
+    monkeypatch.setattr(web, "_gsi_is_current", lambda *_: True)
+    monkeypatch.setattr(web, "_cs2_running", lambda: True)
+    monkeypatch.setattr(engine, "status", lambda: {
+        "recorder": {"backend": "builtin", "state": "ready", "capturing": True},
+        "replay_available": True, "gsi_connected": False, "storage": {},
+    })
+    report = client.get("/api/diagnostics").get_json()
+    assert [check["code"] for check in report["checks"]] == ["game_updates"]
+    assert "Close CS2" in report["checks"][0]["detail"]
+    monkeypatch.setattr(web, "_gsi_is_current", lambda *_: False)
+    report = client.get("/api/diagnostics").get_json()
+    assert report["checks"][0]["code"] == "connection_file"
+    assert report["checks"][0]["action"] == "Repair connection"
+    monkeypatch.setattr(web, "_gsi_is_current", lambda *_: True)
+    monkeypatch.setattr(engine, "status", lambda: {
+        "recorder": {"backend": "builtin", "state": "ready", "capturing": True},
+        "replay_available": True, "gsi_connected": True, "storage": {},
+    })
+    assert client.get("/api/diagnostics").get_json()["checks"] == []
+
+
+def test_diagnostics_identifies_capture_audio_and_storage_problems(app_client, monkeypatch):
+    from aegis import web
+    client, _, _, engine = app_client
+    monkeypatch.setattr(web, "_find_gsi_dir", lambda _: None)
+    monkeypatch.setattr(web, "_cs2_running", lambda: False)
+    monkeypatch.setattr(engine, "status", lambda: {
+        "recorder": {"backend": "builtin", "state": "error", "detail": "private path",
+                     "audio_source": "desktop", "audio": "unavailable", "save_error": "failed"},
+        "replay_available": False, "gsi_connected": False,
+        "storage": {"clips": {"low": True, "available": True}},
+    })
+    report = client.get("/api/diagnostics").get_json()
+    assert {check["code"] for check in report["checks"]} == {
+        "connection_file", "capture", "save", "audio", "storage_space"}
+    assert "private path" not in str(report)
+
+
 def test_config_get_and_post_roundtrip(app_client):
     client, cfg, *_ = app_client
     r = client.post("/api/config", json={"recording": {"preset": "low", "clip_seconds": 20}})
