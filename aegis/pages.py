@@ -1680,7 +1680,8 @@ async function applyDeletedSelection(ids, action) {
         if (id === lastDeleted) { lastDeleted = undefined; $('#undoDeleteBar').hidden = true; }
       }
     }
-    await Promise.all([loadDeletedClips(), loadClips(true)]);
+    const [refreshed] = await Promise.all([loadDeletedClips(), loadClips(true)]);
+    if (!refreshed) return;
     $('#deletedStatus').textContent = failed.length
       ? completed + ' completed; ' + failed.length + ' failed. ' + failed[0]
       : completed + (completed === 1 ? ' clip ' : ' clips ') +
@@ -1706,7 +1707,7 @@ async function loadDeletedClips() {
     renderDeletedSelection();
     status.textContent = result.error || 'Could not load deleted clips.';
     retry.hidden = false;
-    return;
+    return false;
   }
   const list = $('#deletedList');
   list.replaceChildren();
@@ -1769,6 +1770,7 @@ async function loadDeletedClips() {
     item.append(actions);
     list.append(item);
   }
+  return true;
 }
 $('#openDeleted').onclick = () => {
   $('#deletedDialog').showModal();
@@ -2551,6 +2553,15 @@ function pollUpdate() {
   $('#upBtn').disabled = true;
   async function readProgress() {
     const p = await api('/api/update/progress', {}, 4000);
+    if (p.error || !p.state) {
+      updatePolling = false;
+      $('#upBtn').disabled = false;
+      $('#upBtn').textContent = 'Retry update';
+      progress.hidden = true;
+      $('#upDismiss').hidden = false;
+      toast(p.error || 'Could not read update progress. Try again.');
+      return;
+    }
     if (p.state === 'downloading') {
       if (p.total) progress.value = p.pct || 0;
       else progress.removeAttribute('value');

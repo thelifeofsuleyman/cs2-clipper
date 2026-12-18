@@ -52,6 +52,20 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+@pytest.mark.parametrize("response", [{"error": "Update service unavailable"}, {}])
+def test_update_progress_error_allows_retry(ui, response):
+    page, _ = ui
+    page.goto("/")
+    page.route("**/api/update/progress", lambda route: route.fulfill(json=response))
+    page.evaluate("pollUpdate()")
+    expect(page.locator("#upBtn")).to_be_enabled()
+    expect(page.locator("#upBtn")).to_have_text("Retry update")
+    expect(page.locator("#upDismiss")).to_be_visible()
+    expect(page.locator("#upBar")).to_be_hidden()
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(280, 4), (390, 4)], indirect=True)
 def test_short_window_tabs_and_settings(ui):
     page, _ = ui
@@ -313,6 +327,23 @@ def test_deleted_selection_and_failed_refresh(ui):
     check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(320, 2)], indirect=True)
+def test_deleted_bulk_keeps_refresh_error_visible(ui):
+    page, _ = ui
+    page.goto("/")
+    first = page.locator("#clipGrid .card").first
+    first.locator(".card-more summary").click()
+    first.locator("[data-delete]").click()
+    page.locator("#openDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(1)
+    page.locator("#deletedList input[type=checkbox]").check()
+    page.route("**/api/deleted-clips", lambda route: route.fulfill(status=503, json={"error": "Drive unavailable"}))
+    page.locator("#restoreSelected").click()
+    expect(page.locator("#deletedStatus")).to_have_text("Drive unavailable")
+    expect(page.locator("#retryDeleted")).to_be_visible()
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(320, 4), (390, 4), (800, 4), (1440, 4)], indirect=True)
 def test_library(ui):
     page, _ = ui
@@ -419,6 +450,28 @@ def test_settings_refresh_error_offers_retry(ui):
     page.locator("#retrySettings").click()
     expect(page.locator("#retrySettings")).to_be_hidden()
     expect(page.locator("#saveOut")).not_to_have_text("Settings unavailable")
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_refresh_error_keeps_log_and_retries(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="logs"]').click()
+    expect(page.locator("#logBox")).to_contain_text("Buffer ready")
+
+    def failed_log(route):
+        route.fulfill(status=503, json={"error": "Recorder log unavailable"})
+
+    page.route("**/api/logs", failed_log)
+    page.evaluate("loadLogs()")
+    expect(page.locator("#logStatus")).to_have_text("Recorder log unavailable")
+    expect(page.locator("#retryLogs")).to_be_visible()
+    expect(page.locator("#logBox")).to_contain_text("Buffer ready")
+    page.unroute("**/api/logs", failed_log)
+    page.locator("#retryLogs").click()
+    expect(page.locator("#retryLogs")).to_be_hidden()
+    expect(page.locator("#logStatus")).to_be_hidden()
     check_width(page)
 
 
