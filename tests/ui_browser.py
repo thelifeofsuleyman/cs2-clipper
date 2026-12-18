@@ -140,11 +140,33 @@ def test_collection_select_all_can_be_cleared(ui):
     page.locator('[data-tab="collections"]').click()
     select = page.locator("#selectCollection")
     select.click()
-    expect(select).to_have_text("Clear selection")
+    expect(select).to_have_text("Clear this collection")
     expect(page.locator("#batchSelection")).to_be_visible()
     select.click()
-    expect(select).to_have_text("Select all")
+    expect(select).to_have_text("Select this collection")
     expect(page.locator("#batchSelection")).to_be_hidden()
+    page.locator("#clipSearch").fill("round 1")
+    expect(select).to_have_text("Select these results")
+    select.click()
+    expect(select).to_have_text("Clear these results")
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 4)], indirect=True)
+def test_collection_selection_preserves_clips_outside_view(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    page.locator("#toggleClipSelection").click()
+    page.locator('#clipGrid .card[data-id="sample3"] [data-batch-select]').check()
+    page.locator('[data-tab="collections"]').click()
+    select = page.locator("#selectCollection")
+    select.click()
+    expect(page.locator("#batchCount")).to_contain_text("3 clips selected")
+    select.click()
+    expect(page.locator("#batchCount")).to_contain_text("1 clip selected")
+    page.locator('[data-tab="matches"]').click()
+    expect(page.locator('#clipGrid .card[data-id="sample3"] [data-batch-select]')).to_be_checked()
     check_width(page)
 
 
@@ -253,6 +275,19 @@ def test_share_dialog_in_short_window(ui):
     page.locator("#shareCopySummary").click()
     expect(page.locator("#prepareCopy")).to_be_visible()
     page.locator("#closeShare").click()
+    expect(dialog).to_be_hidden()
+
+
+@pytest.mark.parametrize("ui", [(390, 4)], indirect=True)
+def test_collection_dialog_in_short_window(ui):
+    page, _ = ui
+    page.set_viewport_size({"width": 390, "height": 300})
+    page.goto("/")
+    page.evaluate("openCollections('sample0')")
+    dialog = page.locator("#collectionDialog")
+    expect(dialog).to_be_visible()
+    assert dialog.evaluate("el => el.getBoundingClientRect().height <= innerHeight - 20")
+    page.locator("#closeCollection").click()
     expect(dialog).to_be_hidden()
 
 
@@ -368,6 +403,22 @@ def test_settings_navigation_in_short_window(ui):
     assert nav.evaluate("el => el.scrollHeight > el.clientHeight")
     nav.locator('a[href="#capture-test"]').click()
     expect(page.locator("#capture-test")).to_be_visible()
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 0)], indirect=True)
+def test_settings_refresh_error_offers_retry(ui):
+    page, _ = ui
+    page.goto("/setup")
+    expect(page.locator("#recording")).to_be_visible()
+    page.route("**/api/config", lambda route: route.fulfill(status=503, json={"error": "Settings unavailable"}))
+    page.evaluate("loadExisting()")
+    expect(page.locator("#saveOut")).to_have_text("Settings unavailable")
+    expect(page.locator("#retrySettings")).to_be_visible()
+    page.unroute("**/api/config")
+    page.locator("#retrySettings").click()
+    expect(page.locator("#retrySettings")).to_be_hidden()
+    expect(page.locator("#saveOut")).not_to_have_text("Settings unavailable")
     check_width(page)
 
 

@@ -177,7 +177,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "chooser.options.length ? 'No clips in this collection yet' : 'No collections yet'" in html
     assert "Add clips to this collection from your clip library." in html
     assert "Edit collections to create your first collection." in html
-    assert "Select all search results" in html and "Select all collection clips" in html
+    assert "Select these results" in html and "Select this collection" in html
     assert "toggleClipSelection.textContent = show ? 'Hide checkboxes' : 'Select clips';" in html
     assert '<details class=library-refine id=libraryRefine hidden><summary>Filter &amp; sort</summary>' in html
     assert "$('#libraryRefine').hidden = $('#clipFilter').hidden && $('#clipSort').hidden;" in html

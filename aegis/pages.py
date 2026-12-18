@@ -142,6 +142,7 @@ dialog::backdrop{background:#000a}
 .trim-status:empty{display:none}
 .share-copy{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 #shareDialog{max-height:calc(100dvh - 24px);overflow-y:auto}
+#collectionDialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .share-copy summary{cursor:pointer;font-weight:600}
 .share-copy[open] summary{margin-bottom:8px}
 .share-copy p{margin:8px 0}
@@ -1149,9 +1150,10 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
     const select = $('#selectCollection');
     select.disabled = !clips.length;
     const allSelected = clips.length > 0 && clips.every(clip => selectedForExport.has(clip.id));
-    select.textContent = allSelected ? 'Clear selection' : 'Select all';
-    select.setAttribute('aria-label', allSelected ? 'Clear selected collection clips' :
-      query ? 'Select all search results' : 'Select all collection clips');
+    const scoped = Boolean(query || filter !== 'all');
+    select.textContent = allSelected ? (scoped ? 'Clear these results' : 'Clear this collection') :
+      (scoped ? 'Select these results' : 'Select this collection');
+    select.setAttribute('aria-label', select.textContent + ' clips');
     select.onclick = () => selectCollectionClips(clips);
   }
   exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
@@ -1634,9 +1636,11 @@ $('#collectionFilter').onchange = event => {
 function selectCollectionClips(clips) {
   const ids = clips.map(clip => clip.id);
   const allSelected = ids.length > 0 && ids.every(id => selectedForExport.has(id));
-  selectedForExport.clear();
-  if (!allSelected) for (const id of ids) selectedForExport.add(id);
-  showExportSelection(!allSelected);
+  for (const id of ids) {
+    if (allSelected) selectedForExport.delete(id);
+    else selectedForExport.add(id);
+  }
+  showExportSelection(selectedForExport.size > 0);
   renderClips();
 }
 
@@ -3212,7 +3216,8 @@ async function loadExisting() {
   const c = await api('/api/config');
   if (c.error || typeof c.first_run !== 'boolean' || !c.recording) {
     message('#saveOut', c.error || 'Could not load settings.', 'err');
-    $('#retrySettings').hidden = Boolean(savedSettings);
+    $('#retrySettings').hidden = false;
+    $('#settingsActions').hidden = false;
     return false;
   }
   $('#retrySettings').hidden = true;
