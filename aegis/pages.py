@@ -361,7 +361,7 @@ button[aria-busy=true]{cursor:progress}
   .desktop[data-rail=compact] .rail{gap:5px;padding-inline:6px}
   .desktop[data-rail=compact] .rail .brand{flex-basis:36px;width:36px;min-width:36px}
   .desktop[data-rail=compact] .rail nav{gap:2px}
-  .desktop[data-rail=compact] .rail .rail-item{flex-basis:32px;width:32px;height:32px;min-height:32px}
+  .desktop[data-rail=compact] .rail .rail-item{flex-basis:36px;width:36px;height:36px;min-height:36px}
   .desktop[data-rail=compact] .rail-foot{gap:2px}
   .desktop[data-rail=compact] .rail-foot button{flex-basis:30px;width:30px;min-height:30px}
 }

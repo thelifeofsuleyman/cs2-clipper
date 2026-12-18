@@ -152,6 +152,19 @@ def test_compact_window_navigation(ui):
         check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_compact_navigation_keeps_settings_visible_with_larger_targets(ui):
+    page, _ = ui
+    page.goto("/")
+    assert page.locator('[data-tab="clips"]').bounding_box()["width"] >= 36
+    assert page.evaluate("""() => {
+      const rail = document.querySelector('.rail').getBoundingClientRect();
+      const settings = document.querySelector('#mainNav a').getBoundingClientRect();
+      return settings.left >= rail.left && settings.right <= rail.right;
+    }""")
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(560, 4)], indirect=True)
 def test_tab_filters_survive_navigation_and_settings(ui):
     page, _ = ui
