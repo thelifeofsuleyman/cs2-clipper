@@ -3821,7 +3821,9 @@ $('#connectBtn').onclick = () => runSettings($('#connectBtn'), 'Connecting…', 
     savedSettings.engine.cs2_cfg_dir = path;
     renderSettings();
   }
-  message('#gsiOut', r.restart_required ? 'Restart CS2 if it was open.' : '', 'ok');
+  message('#gsiOut', r.restart_required
+    ? 'CS2 connection file installed. If CS2 is open, close it completely and launch it again before expecting automatic highlights.'
+    : 'CS2 connection file is ready.', r.restart_required ? 'err' : 'ok');
   await detect();
 });
 function testClip(button, capture) {

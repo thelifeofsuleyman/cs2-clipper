@@ -719,6 +719,7 @@ def test_first_run_requires_real_cs2_connection(ui, data_dir):
     expect(page.locator("#setupNext")).to_be_hidden()
     page.locator("#connectBtn").click()
     expect(page.locator("#setupNext")).to_be_visible()
+    expect(page.locator("#gsiOut")).to_contain_text("close it completely and launch it again")
     assert (cfg_dir / "gamestate_integration_aegis_clipper.cfg").is_file()
     for _ in range(3):
         page.locator("#setupNext").click()

@@ -878,13 +878,16 @@ class BuiltinRecorder(Recorder):
         if (not warning and ready and audio == "capturing" and isinstance(speaker, AudioBuffer)
                 and speaker.never_had_signal()):
             warning = "No audio detected yet. If game sound is playing, check the source and meter in Recording settings."
+        save_error = self._save_error
+        if save_error == "The replay buffer is still warming up." and len(self._segment_entries()) >= 2:
+            save_error = ""
         return {"backend": "builtin", "capturing": ready, "encoder": self._encoder, "fps": self._fps,
                 "cpu_encoding": ready and self._encoder == "libx264",
                 "method": self._method, "state": self._stage, "detail": self._detail, "audio": audio,
                 "audio_source": source, "audio_detail": audio_detail,
                 "audio_level": level, "audio_warning": warning,
                 "replay_available": ready or bool(retained), "replay_expires_in": retained,
-                "save_error": self._save_error}
+                "save_error": save_error}
 
 
 # ───────── OBS backend (optional) ─────────

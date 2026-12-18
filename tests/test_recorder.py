@@ -152,6 +152,20 @@ def test_builtin_save_without_capture_returns_none(cfg, tmp_path):
     assert rec.status()["backend"] == "builtin"
 
 
+def test_warmup_save_warning_disappears_when_segments_are_ready(cfg, monkeypatch):
+    rec = recorder.BuiltinRecorder(cfg)
+    rec._proc = SimpleNamespace(poll=lambda: None)
+    rec._stage = "ready"
+    rec._save_error = "The replay buffer is still warming up."
+    segments = []
+    monkeypatch.setattr(rec, "_segment_entries", lambda: segments)
+    assert rec.status()["save_error"] == "The replay buffer is still warming up."
+    segments.extend([(Path("first.ts"), 1), (Path("second.ts"), 2)])
+    assert rec.status()["save_error"] == ""
+    rec._save_error = "The save drive is full."
+    assert rec.status()["save_error"] == "The save drive is full."
+
+
 @pytest.mark.parametrize("prioritize_fps", [False, True])
 def test_live_replay_mux_respects_game_fps_setting(cfg, tmp_path, monkeypatch, prioritize_fps):
     cfg.set("recording.prioritize_game_fps", prioritize_fps)
