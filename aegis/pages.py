@@ -2792,7 +2792,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </section>
   <section class=step id=recording data-settings-panel hidden>
     <h2>Recording</h2>
-    <div class=row><label for=rec_backend>Recorder</label><select id=rec_backend>
+    <div class=row><label for=rec_backend>Recorder<small>Built-in records directly in RoundLatch. Choose OBS Studio if you already use its Replay Buffer.</small></label><select id=rec_backend>
       <option value=builtin>Built-in</option><option value=obs>OBS Studio</option>
     </select></div>
     <div class=row><label for=enableReplayHotkey>Enable manual replay shortcut<small>Off by default. When enabled, uses the replay length configured for your recorder.</small></label>
@@ -3364,9 +3364,12 @@ function renderSettings(status, type) {
   const desktopAudio = audioSource.querySelector('option[value="desktop"]');
   desktopAudio.disabled = windowOnly;
   desktopAudio.textContent = windowOnly ? 'Desktop audio (paused)' : 'Desktop audio';
-  $('#audioSourceHelp').textContent = windowOnly
-    ? 'Window capture supports CS2-only audio on Windows 11. Desktop audio resumes when window capture is off.'
-    : 'CS2 only captures the game on Windows 11. Desktop audio captures the default playback device.';
+  $('#audioSourceHelp').textContent = audioSource.value === 'off'
+    ? (windowOnly ? 'Off saves clips without sound. Choose CS2 only, or turn off window capture to use Desktop audio.' :
+      'Off saves clips without sound. Choose CS2 only or Desktop audio to record sound.')
+    : windowOnly
+      ? 'Window capture supports CS2-only audio on Windows 11. Desktop audio resumes when window capture is off.'
+      : 'CS2 only captures the game on Windows 11. Desktop audio captures the default playback device.';
   $('#audioControls').hidden = obs || audioSource.value === 'off' || (windowOnly && audioSource.value === 'desktop');
   if (!audioMeterVisible() || audioTimer === undefined) refreshAudio();
   $('#qualityHint').textContent = light ? 'Caps capture at 540p and 24 FPS and skips highlight effects.' :

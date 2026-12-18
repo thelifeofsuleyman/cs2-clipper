@@ -499,6 +499,18 @@ def test_settings_sections_at_large_zoom(ui):
 
 
 @pytest.mark.parametrize("ui", [(390, 0)], indirect=True)
+def test_audio_off_explains_silent_clips_and_window_choice(ui):
+    page, _ = ui
+    page.goto("/setup#recording")
+    expect(page.locator("#audio_source")).to_have_value("off")
+    expect(page.locator("#audioSourceHelp")).to_contain_text("clips without sound")
+    page.locator("#rec_window").check()
+    expect(page.locator("#audioSourceHelp")).to_contain_text("turn off window capture")
+    expect(page.locator('#audio_source option[value="desktop"]')).to_be_disabled()
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 0)], indirect=True)
 def test_settings_refresh_error_offers_retry(ui):
     page, _ = ui
     page.goto("/setup")
