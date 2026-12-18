@@ -603,6 +603,17 @@ def test_activity_long_repair_error_fits_compact_window(ui):
     check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_settings_search_leads_to_shortcut_enable_switch(ui):
+    page, _ = ui
+    page.goto("/setup")
+    page.locator("#findSetting").fill("shortcut combination")
+    page.get_by_role("button", name="Recording · Shortcut combination").click()
+    expect(page.locator("#recording")).to_be_visible()
+    expect(page.locator("#enableReplayHotkey")).to_be_focused()
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(390, 0), (800, 0)], indirect=True)
 def test_settings_sections_at_large_zoom(ui):
     page, _ = ui

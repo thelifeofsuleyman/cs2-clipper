@@ -3110,6 +3110,9 @@ function openSetting(panel, target) {
   } else if (target.closest('#audioControls[hidden]')) {
     toast('Choose an audio source to enable the live meter and preview.');
     target = $('#audio_source');
+  } else if (target.id === 'replay_hotkey' && target.disabled) {
+    toast('Enable the manual replay shortcut before choosing a combination.');
+    target = $('#enableReplayHotkey');
   } else if (['checkReplay', 'captureBtn', 'previewBtn'].includes(target.id) && target.disabled) {
     if (!$('#ffmpegNotice').hidden) {
       toast('Recording tests need FFmpeg. Check the status above before trying again.');
