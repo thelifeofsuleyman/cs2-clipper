@@ -23,7 +23,7 @@ def test_highlight_window_and_direct_gpu_capture_preset(app_client, monkeypatch)
     cfg.set("recording.prioritize_game_fps", False)
     monkeypatch.setattr(recorder, "_encoders_text", lambda _: "h264_nvenc libx264")
     assert recorder.capture_candidates("ffmpeg", cfg) == [
-        ("gfxcapture-monitor-d3d11", "h264_nvenc"), ("ddagrab-d3d11", "h264_nvenc")]
+        ("ddagrab-d3d11", "h264_nvenc"), ("gfxcapture-monitor-d3d11", "h264_nvenc")]
     assert recorder.capture_options(cfg, "h264_nvenc") == (0, 0, 30, "8M")
     monkeypatch.setattr(recorder, "_encoders_text", lambda _: "libx264 h264_qsv")
     assert recorder.capture_candidates("ffmpeg", cfg) == []

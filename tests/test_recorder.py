@@ -81,8 +81,8 @@ def test_build_capture_cmd_ddagrab_nvenc():
 def test_capture_candidates_fall_back_to_software_and_other_input(cfg, monkeypatch):
     monkeypatch.setattr(recorder, "_encoders_text", lambda _: "h264_nvenc\nh264_qsv\nlibx264")
     assert recorder.capture_candidates("ffmpeg", cfg) == [
-        ("gfxcapture-monitor-d3d11", "h264_nvenc"),
         ("ddagrab-d3d11", "h264_nvenc"),
+        ("gfxcapture-monitor-d3d11", "h264_nvenc"),
         ("ddagrab", "h264_nvenc"), ("ddagrab", "h264_qsv"), ("ddagrab", "libx264"),
         ("gdigrab", "h264_nvenc"), ("gdigrab", "h264_qsv"), ("gdigrab", "libx264"),
     ]
@@ -105,8 +105,8 @@ def test_direct_gpu_capture_keeps_frames_in_d3d11(cfg):
 def test_monitor_capture_preserves_30_fps_and_ddagrab_fallback(cfg, monkeypatch):
     monkeypatch.setattr(recorder, "_encoders_text", lambda _: "h264_nvenc\nlibx264")
     candidates = recorder.capture_candidates("ffmpeg", cfg)
-    assert candidates[:2] == [("gfxcapture-monitor-d3d11", "h264_nvenc"),
-                              ("ddagrab-d3d11", "h264_nvenc")]
+    assert candidates[:2] == [("ddagrab-d3d11", "h264_nvenc"),
+                              ("gfxcapture-monitor-d3d11", "h264_nvenc")]
     cmd = recorder.build_capture_cmd(
         "ffmpeg", Path("/buf"), width=1600, height=900, fps=30,
         bitrate="10M", encoder="h264_nvenc", segment_time=2, segment_wrap=25,

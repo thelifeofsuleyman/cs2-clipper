@@ -100,14 +100,14 @@ def capture_candidates(ffmpeg: str, cfg: Config) -> list[tuple[str, str]]:
         return direct + [("gfxcapture", encoder) for encoder in choices]
     if preset == "gpu_only":
         direct = [encoder for encoder in choices if encoder in _D3D11_ENCODERS]
-        return [("gfxcapture-monitor-d3d11", encoder) for encoder in direct] + [
-            ("ddagrab-d3d11", encoder) for encoder in direct]
+        return [("ddagrab-d3d11", encoder) for encoder in direct] + [
+            ("gfxcapture-monitor-d3d11", encoder) for encoder in direct]
     prefer_direct = preset != "light" and (cfg.game_fps_priority() or preset == "source")
     candidates = []
     for method in methods:
         if method == "ddagrab" and prefer_direct:
-            candidates.extend(("gfxcapture-monitor-d3d11", e) for e in choices if e in _D3D11_ENCODERS)
             candidates.extend(("ddagrab-d3d11", e) for e in choices if e in _D3D11_ENCODERS)
+            candidates.extend(("gfxcapture-monitor-d3d11", e) for e in choices if e in _D3D11_ENCODERS)
         candidates.extend((method, encoder) for encoder in choices)
     return candidates
 
