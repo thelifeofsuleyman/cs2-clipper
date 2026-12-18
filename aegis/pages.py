@@ -2708,7 +2708,8 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .step h2{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}
 .row{display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(90px,1fr);
   gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.row label{font-weight:600}.row small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+.row > *{min-width:0}
+.row label{font-weight:600;overflow-wrap:anywhere}.row small{display:block;color:var(--muted);font-weight:400;margin-top:2px;overflow-wrap:anywhere}
 #defaultClipsFolder{overflow-wrap:anywhere}
 .input-with-action{display:flex;gap:6px;align-items:center}
 .input-with-action input{flex:1;min-width:0}

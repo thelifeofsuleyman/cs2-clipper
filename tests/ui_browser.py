@@ -52,6 +52,20 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+@pytest.mark.parametrize("ui", [(320, 48), (390, 48)], indirect=True)
+def test_library_long_titles_and_full_page_fit_compact_window(ui):
+    page, _ = ui
+    page.goto("/")
+    expect(page.locator("#clipGrid .card")).to_have_count(48)
+    page.locator("#clipGrid .card .title").evaluate_all(
+        "titles => titles.forEach(el => el.textContent = 'Long match title ' + 'unbrokenfilename'.repeat(12))"
+    )
+    check_width(page)
+    assert page.locator("#clipGrid .card").evaluate_all(
+        "cards => cards.every(card => card.scrollWidth <= card.clientWidth)"
+    )
+
+
 @pytest.mark.parametrize("ui", [(390, 4), (800, 4)], indirect=True)
 @pytest.mark.parametrize("zoom", [1.25, 1.5])
 def test_dashboard_tabs_at_zoom(ui, zoom):
@@ -496,6 +510,19 @@ def test_settings_sections_at_large_zoom(ui):
             page.locator(f'#settingsNav a[href="#{section}"]').click()
         expect(page.locator(f"#{section}")).to_be_visible()
         check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 0), (390, 0)], indirect=True)
+def test_settings_long_labels_and_paths_fit_compact_window(ui):
+    page, _ = ui
+    page.goto("/setup#storage")
+    page.locator(".row label").first.evaluate(
+        "el => el.textContent = 'Longsettinglabel'.repeat(12)"
+    )
+    page.locator(".row small").first.evaluate(
+        "el => el.textContent = 'C:/' + 'verylongfoldername'.repeat(15)"
+    )
+    check_width(page)
 
 
 @pytest.mark.parametrize("ui", [(390, 0)], indirect=True)
