@@ -75,7 +75,7 @@
     <h2>Record your first clip</h2>
     <ol class="steps">
       <li><h3>Choose a Windows download</h3><p>Use the <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-Setup.exe">installer</a> for Start menu and startup options, or the <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-portable.zip">portable ZIP</a> to run without installing. <a href="https://github.com/thelifeofsuleyman/cs2-clipper/blob/main/README.md#trust-privacy-and-windows-warnings">Read the Windows warning and checksum guide.</a></p></li>
-      <li><h3>Connect CS2 and review recording</h3><p>First-time setup starts with <strong>Connect CS2</strong>. Select the connection button, then review Recording and Highlights. The final Start button appears after the guided steps. Restart CS2 if it was already open.</p></li>
+      <li><h3>Connect CS2 and review recording</h3><p>First-time setup starts with <strong>Connect CS2</strong>. Select the connection button, then review Recording and Highlights. The final Start button appears after the guided steps. If CS2 was open while the connection file was installed, close the game completely and launch it again.</p></li>
       <li><h3>Make a test clip</h3><p>In a match, wait for <strong>Replay buffer ready</strong>, then save a replay. Play it back to check the picture and sound. On Windows 11, choose <strong>CS2 only</strong> in Recording to capture game audio without desktop sounds.</p></li>
     </ol>
     <a href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest">Release notes and download files</a>
@@ -118,10 +118,10 @@
   </section>
   <section id="help">
     <h2>Troubleshooting</h2>
-    <details><summary>CS2 connects but clips are missing</summary><p>Check the automatic highlight mode and minimum kills under Settings → Highlights. Deathmatch is excluded by default. Try a manual replay once the buffer is ready to check capture separately.</p></details>
+    <details><summary>Manual replays work, but kills do not save</summary><p>Open <strong>Activity → Recording check</strong>. If CS2 is not sending game updates, close the game completely and launch it again. If the connection file is missing, use <strong>Repair connection</strong>, then relaunch CS2. When game updates are connected, check the automatic highlight mode and minimum kills under Settings → Highlights. Deathmatch is excluded by default.</p></details>
     <details><summary>My clip has no audio</summary><p>Choose an audio source under Settings → Recording and save a new replay. CS2-only capture requires Windows 11. If you use OBS, configure the audio sources in OBS.</p></details>
     <details><summary>Where are my clips?</summary><p>Use <strong>Open clips folder</strong> in the tray menu. Settings → Storage lets you choose where future clips go.</p></details>
-    <p>For recording problems, open <strong>Activity → Copy recorder diagnostics</strong> and include the report with your recording issue.</p>
+    <p>For recording problems, open <strong>Activity → Recording check</strong>. It shows the current issue and a next step. Use <strong>Copy recorder diagnostics</strong> if you need to report the problem.</p>
     <a href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml">Report a recording problem</a>
   </section>
 </main>
