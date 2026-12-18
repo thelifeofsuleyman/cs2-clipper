@@ -583,6 +583,26 @@ def test_copy_diagnostics_refreshes_the_visible_check(ui):
     assert calls[0] == 2
 
 
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_long_repair_error_fits_compact_window(ui):
+    page, _ = ui
+    page.route("**/api/diagnostics", lambda route: route.fulfill(json={
+        "checks": [{"code": "connection_file", "title": "Connection file missing",
+                    "detail": "Repair the connection.", "action": "Repair connection",
+                    "href": "/setup#connection"}], "cs2_running": False}))
+    page.route("**/api/install-gsi", lambda route: route.fulfill(
+        status=500, json={"error": "No access " + "unbrokenpath" * 30}))
+    page.goto("/#logs")
+    page.get_by_role("button", name="Repair connection").click()
+    expect(page.locator("#diagnosisAction")).to_contain_text("No access")
+    check_width(page)
+    page.route("**/api/logs", lambda route: route.fulfill(
+        status=500, json={"error": "Log error " + "unbrokenpath" * 30}))
+    page.evaluate("loadLogs()")
+    expect(page.locator("#logStatus")).to_contain_text("Log error")
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(390, 0), (800, 0)], indirect=True)
 def test_settings_sections_at_large_zoom(ui):
     page, _ = ui

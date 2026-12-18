@@ -270,7 +270,7 @@ dialog::backdrop{background:#000a}
 .app-health dt,.app-health p{color:var(--muted)}
 .diagnosis{margin:0 0 18px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
 .diagnosis-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.diagnosis h2{margin:0;font-size:17px}.diagnosis p{margin:5px 0 0;color:var(--muted)}
+.diagnosis h2{margin:0;font-size:17px}.diagnosis p{margin:5px 0 0;color:var(--muted);overflow-wrap:anywhere}
 .diagnosis-list{display:grid;gap:10px;margin-top:14px}
 .diagnosis-item{padding:12px;border:1px solid var(--line);border-radius:var(--r);overflow-wrap:anywhere}
 .diagnosis-item strong{display:block}.diagnosis-item .settings-link{display:inline-block;margin-top:9px}
@@ -283,7 +283,7 @@ dialog::backdrop{background:#000a}
   min-width:0;padding:0;border:2px solid var(--panel);border-radius:50%;background:var(--accent)}
 .kill-track button:hover{background:var(--txt);z-index:1}
 .library-bar{justify-content:space-between;min-height:43px}
-.library-count{color:var(--muted);font-size:13px}
+.library-count{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .library-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .library-bar .library-tools{min-width:0;max-width:100%}
 .library-refine{position:relative;margin:0;border:0;min-width:0}
