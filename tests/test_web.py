@@ -451,6 +451,17 @@ def test_diagnostics_explains_missing_updates_and_repair(app_client, monkeypatch
         "replay_available": True, "gsi_connected": True, "storage": {},
     })
     assert client.get("/api/diagnostics").get_json()["checks"] == []
+    monkeypatch.setattr(web, "_gsi_is_current", lambda *_: False)
+    # A live connection proves game updates work even if the file scan fails.
+    assert client.get("/api/diagnostics").get_json()["checks"] == []
+    monkeypatch.setattr(engine, "status", lambda: {
+        "recorder": {"backend": "builtin", "state": "ready", "capturing": True,
+                     "audio_source": "desktop", "audio": "capturing",
+                     "audio_warning": "No audio detected yet."},
+        "replay_available": True, "gsi_connected": True, "storage": {},
+    })
+    checks = client.get("/api/diagnostics").get_json()["checks"]
+    assert [check["code"] for check in checks] == ["audio_signal"]
 
 
 def test_diagnostics_identifies_capture_audio_and_storage_problems(app_client, monkeypatch):

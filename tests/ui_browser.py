@@ -512,8 +512,8 @@ def test_activity_shows_specific_problem_and_repairs_connection(ui):
                  {"code": "game_updates", "title": "CS2 is not sending game updates",
                   "detail": "Close CS2 completely and launch it again.",
                   "action": "Connection settings", "href": "/setup#connection"})
-        route.fulfill(json={"checks": [check], "cs2_running": True,
-                            "game_updates_connected": False})
+        route.fulfill(json={"checks": [check] if calls[0] < 3 else [], "cs2_running": True,
+                            "game_updates_connected": calls[0] >= 3})
 
     page.route("**/api/diagnostics", diagnostics)
     page.route("**/api/install-gsi", lambda route: route.fulfill(
@@ -530,6 +530,9 @@ def test_activity_shows_specific_problem_and_repairs_connection(ui):
     expect(page.locator("#connection")).to_be_visible()
     page.locator("#backToLibrary").click()
     expect(page.locator("#pageTitle")).to_have_text("Activity")
+    page.locator("#refreshDiagnosis").click()
+    expect(page.locator("#diagnosisSummary")).to_contain_text("All set")
+    expect(page.locator("#diagnosisAction")).to_be_empty()
 
 
 @pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
@@ -537,9 +540,10 @@ def test_activity_reports_all_set_and_excluded_highlights(ui):
     page, _ = ui
     page.route("**/api/diagnostics", lambda route: route.fulfill(json={
         "checks": [], "cs2_running": True, "game_updates_connected": True,
-        "automatic_highlights": False, "capture": {"state": "ready"}}))
+        "automatic_highlights": False, "capture": {"state": "ready", "audio_source": "off"}}))
     page.goto("/#logs")
     expect(page.locator("#diagnosisSummary")).to_contain_text("All set for manual replays")
+    expect(page.locator("#diagnosisSummary")).to_contain_text("Recording audio is off")
     expect(page.locator("#diagnosisList")).to_be_empty()
     check_width(page)
 

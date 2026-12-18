@@ -2188,6 +2188,9 @@ function renderDiagnostics(report) {
     }
     diagnosisCheckedAt = Date.now();
     const checks = report.checks;
+    if (!checks.some(check => check.code === 'connection_file' || check.code === 'game_updates')) {
+      $('#diagnosisAction').textContent = '';
+    }
     $('#diagnosisSummary').textContent = checks.length
       ? checks.length + (checks.length === 1 ? ' issue needs attention.' : ' issues need attention.')
       : report.capture?.state === 'starting' ? 'Starting the replay buffer…'
@@ -2197,6 +2200,9 @@ function renderDiagnostics(report) {
       : report.cs2_running && report.game_updates_connected
         ? 'All set. CS2 is sending game updates.'
         : 'All set. Launch CS2 when you are ready to record.';
+    if (!checks.length && report.capture?.audio_source === 'off') {
+      $('#diagnosisSummary').textContent += ' Recording audio is off in Settings.';
+    }
     const list = $('#diagnosisList');
     list.replaceChildren();
     for (const check of checks) {

@@ -877,7 +877,7 @@ def _diagnostic_checks(status: dict, game_running: bool, gsi_installed: bool,
     def issue(code: str, title: str, detail: str, action: str, href: str) -> None:
         checks.append(dict(code=code, title=title, detail=detail, action=action, href=href))
 
-    if not gsi_installed:
+    if not gsi_installed and not status.get("gsi_connected"):
         detail = ("RoundLatch found CS2, but its game update file is missing or out of date. "
                   "Repair the connection, then restart CS2 if it is open." if game_found else
                   "RoundLatch could not find the CS2 folder. Select its cfg folder in Connection settings.")
@@ -920,6 +920,11 @@ def _diagnostic_checks(status: dict, game_running: bool, gsi_installed: bool,
     elif rec.get("audio_warning") and "default playback device" in rec["audio_warning"].lower():
         issue("audio_device", "Playback device changed",
               "Select your current audio source and run the audio preview in Recording settings.",
+              "Recording settings", "/setup#recording")
+    elif (game_running and status.get("gsi_connected") and rec.get("audio_warning") and
+          "no audio detected" in rec["audio_warning"].lower()):
+        issue("audio_signal", "No recording audio detected",
+              "If CS2 is playing sound, check the audio meter and preview in Recording settings.",
               "Recording settings", "/setup#recording")
 
     storage = status.get("storage") or {}
