@@ -211,7 +211,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert ".desktop[data-rail=compact] .rail{position:static;height:auto;flex-direction:row" in html
     assert ".desktop[data-rail=compact] .rail nav{display:flex;flex:0 0 auto" in html
     assert "@media(max-width:380px)" in html
-    assert ".desktop[data-rail=compact] .rail .rail-item{flex-basis:32px;width:32px" in html
+    assert ".desktop[data-rail=compact] .rail .rail-item{flex-basis:36px;width:36px" in html
     assert "matchMedia('(max-width: 820px)')" in html
 
 
@@ -479,6 +479,43 @@ def test_diagnostics_identifies_capture_audio_and_storage_problems(app_client, m
     assert {check["code"] for check in report["checks"]} == {
         "connection_file", "capture", "save", "audio", "storage_space"}
     assert "private path" not in str(report)
+
+
+@pytest.mark.parametrize("save_error,expected", [
+    ("The replay buffer is still warming up.", ["buffer_warming"]),
+    ("FFmpeg is unavailable.", ["ffmpeg"]),
+    ("The save drive is full.", ["storage_full"]),
+])
+def test_diagnostics_gives_specific_save_recovery(save_error, expected):
+    from aegis.web import _diagnostic_checks
+    status = {"recorder": {"backend": "builtin", "state": "ready", "capturing": True,
+                           "save_error": save_error},
+              "replay_available": True, "gsi_connected": True,
+              "storage": {"clips": {"low": True, "available": True}}}
+    codes = [check["code"] for check in _diagnostic_checks(status, True, True, True)]
+    assert codes == expected + ([] if save_error.endswith("full.") else ["storage_space"])
+
+
+def test_diagnostics_does_not_repeat_missing_ffmpeg():
+    from aegis.web import _diagnostic_checks
+    status = {"recorder": {"backend": "builtin", "state": "error",
+                           "detail": "FFmpeg not found at a private path",
+                           "save_error": "FFmpeg is unavailable."},
+              "replay_available": False, "gsi_connected": True, "storage": {}}
+    checks = _diagnostic_checks(status, True, True, True)
+    assert [check["code"] for check in checks] == ["ffmpeg"]
+    assert "private path" not in str(checks)
+
+
+def test_diagnostics_explains_obs_replay_failure_once():
+    from aegis.web import _diagnostic_checks
+    recorder = {"backend": "obs", "obs_connected": True, "capturing": False,
+                "save_error": "Start the Replay Buffer in OBS and check its connection to RoundLatch."}
+    status = {"recorder": recorder, "gsi_connected": True, "storage": {}}
+    assert [check["code"] for check in _diagnostic_checks(status, True, True, True)] == ["obs_buffer"]
+    recorder["capturing"] = True
+    recorder["save_error"] = "OBS did not write a replay."
+    assert [check["code"] for check in _diagnostic_checks(status, True, True, True)] == ["obs_save"]
 
 
 def test_config_get_and_post_roundtrip(app_client):

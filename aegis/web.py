@@ -899,9 +899,14 @@ def _diagnostic_checks(status: dict, game_running: bool, gsi_installed: bool,
                   "Start the Replay Buffer in OBS so RoundLatch can save clips.",
                   "Recording settings", "/setup#recording")
     elif rec.get("state") == "error":
-        issue("capture", "Recording could not start",
-              "Run Test recording for a specific error, then review the recorder log below.",
-              "Test recording", "/setup#capture-test")
+        if "ffmpeg" in str(rec.get("detail") or "").lower():
+            issue("ffmpeg", "Video tools are unavailable",
+                  "Reinstall with the Windows installer, then run Test recording.",
+                  "Test recording", "/setup#capture-test")
+        else:
+            issue("capture", "Recording could not start",
+                  "Run Test recording for a specific error, then review the recorder log below.",
+                  "Test recording", "/setup#capture-test")
     elif (game_running and rec.get("backend") == "builtin" and
           rec.get("state") not in ("starting", "paused_window") and
           not status.get("replay_available")):
@@ -909,10 +914,29 @@ def _diagnostic_checks(status: dict, game_running: bool, gsi_installed: bool,
               "Open Recording settings and run Test recording. Check the recorder log below if it fails.",
               "Test recording", "/setup#capture-test")
 
-    if rec.get("save_error"):
-        issue("save", "The last replay could not be saved",
-              "Check available space and the clip folder, then try Save replay again.",
+    save_error = str(rec.get("save_error") or "").lower()
+    if "warming up" in save_error:
+        issue("buffer_warming", "Replay buffer is still starting",
+              "Wait a few seconds for the buffer to fill, then try Save replay again.",
+              "Test recording", "/setup#capture-test")
+    elif "ffmpeg" in save_error:
+        if not any(check["code"] == "ffmpeg" for check in checks):
+            issue("ffmpeg", "Video tools are unavailable",
+                  "Reinstall with the Windows installer, then run Test recording.",
+                  "Test recording", "/setup#capture-test")
+    elif "full" in save_error:
+        issue("storage_full", "The recording drive is full",
+              "Free space on the clip or replay buffer drive, or choose another clip folder.",
               "Storage settings", "/setup#storage")
+    elif save_error and rec.get("backend") == "obs":
+        if rec.get("obs_connected") is not False and rec.get("capturing"):
+            issue("obs_save", "OBS did not save the last replay",
+                  "Check the OBS replay folder and available space, then try Save replay again.",
+                  "Recording settings", "/setup#recording")
+    elif save_error:
+        issue("save", "The last replay could not be saved",
+              "Review the recorder log below, then run Test recording to find the cause.",
+              "Test recording", "/setup#capture-test")
     if rec.get("audio_source") not in (None, "off") and rec.get("audio") == "unavailable":
         issue("audio", "Recording audio is unavailable",
               "Check the selected audio source and run the audio preview in Recording settings.",
@@ -932,7 +956,7 @@ def _diagnostic_checks(status: dict, game_running: bool, gsi_installed: bool,
         issue("storage_folder", "A recording folder is unavailable",
               "Check the clip folder and replay buffer location in Storage settings.",
               "Storage settings", "/setup#storage")
-    elif any((storage.get(name) or {}).get("low") for name in ("clips", "buffer")):
+    elif "full" not in save_error and any((storage.get(name) or {}).get("low") for name in ("clips", "buffer")):
         issue("storage_space", "Recording space is low",
               "Free space on the recording drive or choose another clip folder.",
               "Storage settings", "/setup#storage")
