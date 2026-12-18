@@ -52,6 +52,17 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+@pytest.mark.parametrize("ui", [(390, 4), (800, 4)], indirect=True)
+@pytest.mark.parametrize("zoom", [1.25, 1.5])
+def test_dashboard_tabs_at_zoom(ui, zoom):
+    page, _ = ui
+    page.goto("/")
+    page.evaluate("value => document.body.style.zoom = value", zoom)
+    for tab in ("clips", "matches", "collections", "favorites", "logs"):
+        page.locator(f'[data-tab="{tab}"]').click()
+        check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
 @pytest.mark.parametrize("response", [{"error": "Update service unavailable"}, {}])
 def test_update_progress_error_allows_retry(ui, response):
@@ -163,6 +174,25 @@ def test_collection_select_all_can_be_cleared(ui):
     expect(select).to_have_text("Select these results")
     select.click()
     expect(select).to_have_text("Clear these results")
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 8)], indirect=True)
+def test_dense_match_can_jump_to_round(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    picker = page.locator('.match-round-nav select')
+    expect(picker).to_be_visible()
+    picker.select_option('8')
+    target = page.locator('.match-round[data-round="8"]')
+    expect(target).to_be_in_viewport()
+    expect(target.locator('h3')).to_be_focused()
+    expect(target.locator('.card')).to_have_count(1)
+    expect(picker).to_have_value("")
+    page.evaluate("window.scrollTo(0, 0)")
+    picker.select_option('8')
+    expect(target).to_be_in_viewport()
     check_width(page)
 
 
@@ -290,6 +320,23 @@ def test_share_dialog_in_short_window(ui):
     expect(page.locator("#prepareCopy")).to_be_visible()
     page.locator("#closeShare").click()
     expect(dialog).to_be_hidden()
+
+
+@pytest.mark.parametrize("ui", [(390, 4)], indirect=True)
+def test_dialogs_reachable_at_zoom(ui):
+    page, _ = ui
+    page.set_viewport_size({"width": 390, "height": 300})
+    page.goto("/")
+    page.evaluate("document.body.style.zoom = '1.5'")
+    for dialog_id, action_id in (("modal", "modalClose"), ("shareDialog", "closeShare"),
+                                 ("collectionDialog", "closeCollection"), ("deletedDialog", "closeDeleted")):
+        page.evaluate("id => document.getElementById(id).showModal()", dialog_id)
+        dialog = page.locator("#" + dialog_id)
+        action = page.locator("#" + action_id)
+        action.scroll_into_view_if_needed()
+        expect(action).to_be_visible()
+        action.click()
+        expect(dialog).to_be_hidden()
 
 
 @pytest.mark.parametrize("ui", [(390, 4)], indirect=True)
@@ -435,6 +482,20 @@ def test_settings_navigation_in_short_window(ui):
     nav.locator('a[href="#capture-test"]').click()
     expect(page.locator("#capture-test")).to_be_visible()
     check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 0), (800, 0)], indirect=True)
+def test_settings_sections_at_large_zoom(ui):
+    page, _ = ui
+    page.goto("/setup")
+    page.evaluate("document.body.style.zoom = '1.5'")
+    for section in ("connection", "recording", "highlights", "storage", "sharing", "capture-test"):
+        if page.locator("#settingsSection").is_visible():
+            page.locator("#settingsSection").select_option(section)
+        else:
+            page.locator(f'#settingsNav a[href="#{section}"]').click()
+        expect(page.locator(f"#{section}")).to_be_visible()
+        check_width(page)
 
 
 @pytest.mark.parametrize("ui", [(390, 0)], indirect=True)

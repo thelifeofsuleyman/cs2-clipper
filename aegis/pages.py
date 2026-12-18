@@ -70,8 +70,8 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
 .card .thumb .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   opacity:.8;transition:.16s;background:linear-gradient(transparent,rgba(0,0,0,.25))}
 .card .thumb:hover .play,.card .thumb:focus-visible .play{opacity:1}
-.play .pbtn{width:46px;height:46px;border-radius:50%;background:rgba(10,12,16,.6);
-  backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25);display:grid;place-items:center}
+.play .pbtn{width:46px;height:46px;border-radius:50%;background:rgba(10,12,16,.82);
+  border:1px solid rgba(255,255,255,.25);display:grid;place-items:center}
 .play .ico{width:20px;height:20px;fill:#fff;stroke:none;margin-left:2px}
 .badge{position:absolute;top:9px;left:9px;background:var(--accent);color:#18201a;font-weight:700;
   font-size:11px;letter-spacing:.3px;padding:3px 8px;border-radius:7px}
@@ -213,7 +213,10 @@ dialog::backdrop{background:#000a}
 .match-group>summary span{color:var(--muted);font-size:13px}
 .match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
 .match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
+.match-round-nav{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.match-round-nav select{width:auto;max-width:100%}
 .match-round{min-width:0;container-type:inline-size}
+.match-round{scroll-margin-top:16px}
 .match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
 .match-round h3 .round-count{font-size:12px;font-weight:500;color:var(--muted)}
 .match-round h3::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -1283,7 +1286,8 @@ function renderMatches(grid, clips, more, previous) {
         if (!rounds.has(round)) rounds.set(round, []);
         rounds.get(round).push(clip);
       }
-      const sections = [...rounds].sort((a, b) => (a[0] || Infinity) - (b[0] || Infinity)).map(([round, entries]) => {
+      const orderedRounds = [...rounds].sort((a, b) => (a[0] || Infinity) - (b[0] || Infinity));
+      const sections = orderedRounds.map(([round, entries]) => {
         const sources = mergeSources.get(JSON.stringify([group.dataset.match, round])) || [];
         const count = sources.length;
         let merge = '';
@@ -1296,13 +1300,23 @@ function renderMatches(grid, clips, more, previous) {
           if (hidden > 0) merge += '<span class=sub> Includes ' + hidden +
             (hidden === 1 ? ' clip hidden by filters.' : ' clips hidden by filters.') + '</span>';
         }
-        return '<section class=match-round><h3>' +
+        return '<section class=match-round data-round="' + round + '"><h3 tabindex="-1">' +
           (round ? 'Round ' + round : 'Clips without a round') +
           ' <span class=round-count>' + entries.length + (entries.length === 1 ? ' clip' : ' clips') + '</span></h3>' + merge +
           '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
       });
-      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select all clips in this match</button>' +
+      const jump = orderedRounds.length >= 6 ? '<label class=match-round-nav>Jump to round <select aria-label="Jump to round">' +
+        '<option value="">Choose round</option>' + orderedRounds.map(([round]) => '<option value="' + round + '">' +
+        (round ? 'Round ' + round : 'Clips without a round') + '</option>').join('') + '</select></label>' : '';
+      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select all clips in this match</button>' + jump +
         sections.join('') + '</div>');
+      const jumpSelect = group.querySelector('.match-round-nav select');
+      if (jumpSelect) jumpSelect.onchange = () => {
+        const section = [...group.querySelectorAll('.match-round')].find(item => item.dataset.round === jumpSelect.value);
+        section?.scrollIntoView({block:'start', behavior:'auto'});
+        section?.querySelector('h3')?.focus({preventScroll:true});
+        jumpSelect.value = '';
+      };
       for (const card of group.querySelectorAll('.card')) bindCard(card);
       const selectMatch = group.querySelector('[data-select-match]');
       const matchIds = library.filter(clip => clip.match_id === group.dataset.match).map(clip => clip.id);
