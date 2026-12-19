@@ -25,9 +25,15 @@ def test_dashboard_after_setup(app_client):
 
 
 def test_setup_page_renders(app_client):
-    client, *_ = app_client
+    client, cfg, *_ = app_client
     r = client.get("/setup")
     assert r.status_code == 200 and b"rec_preset" in r.data
+    assert b'data-first-run=true' in r.data
+    assert b'id=settingsIntro hidden' in r.data
+    cfg.set("first_run", False)
+    regular = client.get("/setup")
+    assert b'data-first-run=false' in regular.data
+    assert b'id=setupIntro hidden' in regular.data
 
 
 def test_settings_navigation_follows_a_clear_setup_order(app_client):
@@ -84,7 +90,7 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
     assert "$('#finishBtn').hidden = !finalStep || !connectionReady();" in html
     assert "Launch CS2 to start sending game updates to RoundLatch." in html
     assert "Connect CS2 to install the game update file." in html
-    assert 'id=setupIntro hidden' in html
+    assert 'id=setupIntro hidden' not in html
     assert '<section class=project-card aria-labelledby=projectTitle>' in html
     assert 'About RoundLatch' in html and 'Clips stay on this computer unless you choose a sharing destination in Settings.' in html
     assert 'Report a problem or suggest an idea' in html

@@ -101,6 +101,9 @@ main{width:100%;max-width:min(1560px,96vw);margin:0 auto;padding:clamp(16px,2.2v
   min-height:48vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 .empty .ico{width:46px;height:46px;stroke:var(--faint);margin-bottom:8px}
 .empty .sub{font-size:12.5px;color:var(--faint);max-width:380px}
+.empty>a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;margin-top:8px;
+  padding:7px 13px;border-radius:var(--r);background:var(--accent);color:#18201a;font-weight:700}
+.empty>a:hover{background:#e6ffac}
 .diagnostic-copy{width:100%;min-height:110px;resize:vertical;background:var(--panel);color:var(--txt);padding:8px;border:1px solid var(--line);border-radius:var(--r)}
 .logbox{background:#07090d;border:1px solid var(--line);border-radius:var(--r2);padding:16px 18px;
   font-family:'Cascadia Mono',Consolas,monospace;font-size:12.5px;line-height:1.7;color:#b8c0cc;
@@ -279,9 +282,9 @@ dialog::backdrop{background:#000a}
 .diagnosis h2{margin:0;font-size:17px}.diagnosis p{margin:5px 0 0;color:var(--muted);overflow-wrap:anywhere}
 .diagnosis-list{display:grid;gap:10px;margin-top:14px}
 .diagnosis-item{padding:12px;border:1px solid var(--line);border-radius:var(--r);overflow-wrap:anywhere}
-.diagnosis-item strong{display:block}.diagnosis-item .settings-link{display:inline-block;margin-top:9px}
+.diagnosis-item strong{display:block}.diagnosis-item .settings-link{display:inline-block;margin-top:4px}
 .diagnosis-item p{line-height:1.5}.diagnosis-item .primary{margin:10px 0 0 12px}
-.diagnosis-next{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.diagnosis-next{display:block;margin-top:14px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .diagnosis[data-state=ready]{border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
 .diagnosis[data-state=attention]{border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
 .diagnosis-kicker{display:block;margin-bottom:6px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
@@ -1222,12 +1225,12 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
       (chooser.options.length ? 'No clips in this collection yet' : 'No collections yet') : matches ? 'No matches yet' :
       favorites ? 'No favorites yet' : 'Your clips will appear here';
     const detail = scope.length ? 'Clear the search and filters to see your clips.' :
-      !library.length && (collections || favorites) ? 'Save a clip first, then organize it from your clip library.' : collections ?
+      !library.length && (collections || favorites) ? 'Make a test replay first. You can organize clips once they appear in your library.' : collections ?
       (chooser.options.length ? 'Add clips to this collection from your clip library.' :
         'Open a clip’s More menu and choose Edit collections to create your first collection.') : matches ?
-      'Clips captured during a connected CS2 match appear here by round.' :
+      'Automatic highlights from connected CS2 matches appear here by round. Start with a test replay if this is your first time.' :
       favorites ? 'Open a clip’s More menu and choose Add to Favorites.' :
-      'Play a match to start filling your library.';
+      'Start CS2, then make a test replay to check video and sound. Eligible kills are saved automatically after a round.';
     const action = scope.length ? '<button type=button data-clear-filters>Clear filters</button>' :
       !library.length ? '<a href="/setup#capture-test">Test recording</a>' :
       '<button type=button data-open-library>Open clip library</button>';
@@ -2824,6 +2827,17 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .settings-nav{position:sticky;top:83px;display:grid;gap:5px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel)}
 .settings-nav-label{margin:5px 9px 7px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 .settings-section-picker label{display:block;margin-bottom:4px;color:var(--muted);font-size:12px;font-weight:600}
+.setup-shell{min-height:100vh;display:grid;grid-template-columns:184px minmax(0,1fr)}
+.setup-shell[data-rail=compact]{grid-template-columns:52px minmax(0,1fr)}
+.setup-shell[data-rail=compact] .rail-foot{display:none}
+.setup-shell .wizard{width:100%}
+.setup-shell .settings-main{min-width:0}
+.setup-shell[data-first-run=true]{display:block}
+.setup-shell[data-first-run=true] .rail{display:none}
+.setup-shell[data-first-run=true] .settings-section-picker{display:none}
+.setup-shell[data-first-run=true] .project-card{display:none}
+.setup-shell:not([data-first-run=true]) .topbar .brand{display:none}
+@media(max-width:900px){.setup-shell{display:block}.setup-shell .rail{display:none}.setup-shell:not([data-first-run=true]) .topbar .brand{display:flex}}
 .settings-section-picker{display:none}
 .setup-steps{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .setup-steps a{display:inline-flex;align-items:center;min-height:36px;font-weight:600;color:var(--txt)}
@@ -2880,6 +2894,23 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 @media(max-width:420px){.row{grid-template-columns:minmax(0,1fr);gap:6px}.row input[type=checkbox]{justify-self:start}}
 </style></head><body>
 <a class=skip-content href="#settingsTitle">Skip to content</a>
+<div class="setup-shell desktop" id=setupShell data-rail=expanded data-first-run=%FIRST_RUN%>
+<aside class=rail aria-label="App navigation">
+  <button class=brand id=settingsRailToggle type=button aria-expanded=true aria-controls=settingsMainNav aria-label="Collapse navigation" title="Collapse navigation">
+    %BRAND_LOGO% <span class=rail-label>RoundLatch</span>
+    <svg class="ico rail-toggle-icon" viewBox="0 0 24 24" aria-hidden=true><path d="m14 6-6 6 6 6"/></svg>
+  </button>
+  <nav id=settingsMainNav aria-label="Main navigation">
+    <a class=rail-item href="/" aria-label="Clip library" title="Clip library">%FILM_ICON% <span class=rail-label>Clip library</span></a>
+    <a class=rail-item href="/#matches" aria-label=Matches title=Matches><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M4 6h16M4 12h16M4 18h10"/></svg> <span class=rail-label>Matches</span></a>
+    <a class=rail-item href="/#collections" aria-label=Collections title=Collections><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M3 7h7l2 2h9v11H3z"/></svg> <span class=rail-label>Collections</span></a>
+    <a class=rail-item href="/#favorites" aria-label=Favorites title=Favorites>%STAR_ICON% <span class=rail-label>Favorites</span></a>
+    <a class=rail-item href="/#logs" aria-label=Activity title=Activity>%ACTIVITY_ICON% <span class=rail-label>Activity</span></a>
+    <a class=rail-item href="/setup" aria-label=Settings title=Settings aria-current=page>%SETTINGS_ICON% <span class=rail-label>Settings</span></a>
+  </nav>
+  <div class=rail-foot><a class=rail-label href="https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest" target=_blank rel=noopener>Version %VER%</a></div>
+</aside>
+<div class=settings-main>
 <header class=topbar>
   <div class=brand>%BRAND_LOGO% <span>RoundLatch</span></div>
   <div class=settings-controls>
@@ -2890,8 +2921,8 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
 </header>
 <main class=wizard>
   <header class=page-heading><h1 id=settingsTitle tabindex="-1">Settings</h1></header>
-  <p class=settings-intro id=setupIntro hidden>Four short steps: connect CS2, choose your recording, review highlights, then check playback. You can change these choices later.</p>
-  <p class=settings-intro id=settingsIntro>Choose how RoundLatch captures, saves, and shares your clips. Changes are saved when you select Save settings.</p>
+  <p class=settings-intro id=setupIntro %SETUP_INTRO_HIDDEN%>Four short steps: connect CS2, choose your recording, review highlights, then check playback. You can change these choices later.</p>
+  <p class=settings-intro id=settingsIntro %SETTINGS_INTRO_HIDDEN%>Choose how RoundLatch captures, saves, and shares your clips. Changes are saved when you select Save settings.</p>
   <div class=settings-search id=settingsSearch role=search>
     <input type=search id=findSetting placeholder="Find a setting"
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
@@ -3101,11 +3132,28 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
     </div>
   </section>
 </main>
+</div></div>
 %EXIT_DIALOG%
 <div class=toast id=toast role=status></div>
 <script>
 const $ = selector => document.querySelector(selector);
 %API_JS%
+const settingsRailToggle = $('#settingsRailToggle');
+let settingsRailPreference = 'expanded';
+try { settingsRailPreference = localStorage.getItem('roundlatchRail') || 'expanded'; } catch {}
+function updateSettingsRail() {
+  const compact = settingsRailPreference === 'compact';
+  $('#setupShell').dataset.rail = compact ? 'compact' : 'expanded';
+  settingsRailToggle.setAttribute('aria-expanded', String(!compact));
+  settingsRailToggle.title = compact ? 'Expand navigation' : 'Collapse navigation';
+  settingsRailToggle.setAttribute('aria-label', settingsRailToggle.title);
+}
+settingsRailToggle.onclick = () => {
+  settingsRailPreference = settingsRailPreference === 'compact' ? 'expanded' : 'compact';
+  try { localStorage.setItem('roundlatchRail', settingsRailPreference); } catch {}
+  updateSettingsRail();
+};
+updateSettingsRail();
 $('.skip-content').onclick = event => {
   event.preventDefault();
   $('#settingsTitle').focus();
@@ -3383,6 +3431,7 @@ async function loadExisting() {
   const r = c.recording || {}, o = c.obs || {}, e = c.engine || {}, u = c.uploads || {};
   const tg = u.telegram || {}, dc = u.discord || {}, yt = u.youtube || {};
   firstRun = c.first_run;
+  $('#setupShell').dataset.firstRun = String(firstRun);
   advancedSetupVisible = !firstRun;
   syncSetupNavigation();
   $('#settingsTitle').textContent = firstRun ? 'Set up RoundLatch' : 'RoundLatch settings';
@@ -3839,7 +3888,8 @@ if (Object.hasOwn(returnTitles, returnTab)) {
 }
 $('#returnAfterReconnect').href = $('#backToLibrary').href;
 $('#returnAfterReconnect').textContent = $('#backToLibrary').textContent.replace(/^Back/, 'Return');
-for (const link of [$('#backToLibrary'), $('#reviewDeleted'), $('#returnAfterReconnect')]) {
+for (const link of [$('#backToLibrary'), $('#reviewDeleted'), $('#returnAfterReconnect'),
+  ...document.querySelectorAll('#settingsMainNav a:not([aria-current=page])')]) {
   link.onclick = event => {
     if (!(hasChanges() || settingsBusy)) return;
     if (!confirm('Leave settings? Any unsaved changes will be lost.')) event.preventDefault();
@@ -4024,6 +4074,7 @@ def _shared(page: str) -> str:
 
 
 DASHBOARD_HTML = _shared(DASHBOARD_HTML)
+SETUP_HTML = _shared(SETUP_HTML)
 for _name, _path in {
     "FILM": '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>',
     "STAR": '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z"/>',
@@ -4031,7 +4082,6 @@ for _name, _path in {
     "SETTINGS": '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="#14171c"/><circle cx="15" cy="17" r="2.5" fill="#14171c"/>',
     "SEARCH": '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
 }.items():
-    DASHBOARD_HTML = DASHBOARD_HTML.replace(
-        f"%{_name}_ICON%", f'<svg class=ico viewBox="0 0 24 24" aria-hidden=true>{_path}</svg>'
-    )
-SETUP_HTML = _shared(SETUP_HTML)
+    _icon = f'<svg class=ico viewBox="0 0 24 24" aria-hidden=true>{_path}</svg>'
+    DASHBOARD_HTML = DASHBOARD_HTML.replace(f"%{_name}_ICON%", _icon)
+    SETUP_HTML = SETUP_HTML.replace(f"%{_name}_ICON%", _icon)

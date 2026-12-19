@@ -120,7 +120,14 @@ jobs:
             cp RoundLatch-Setup.exe AegisClipper-Setup.exe
             assets+=("AegisClipper-Setup.exe#Installer for automatic upgrades from Aegis Clipper")
           fi
-          gh release create "$RELEASE_TAG" --verify-tag --title "RoundLatch $RELEASE_TAG" --generate-notes "${assets[@]}"
+          commit_message=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq '.commit.message')
+          summary=${commit_message#*$'\n\n'}
+          if [[ "$summary" == "$commit_message" || -z "$summary" ]]; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "RoundLatch $RELEASE_TAG" --generate-notes "${assets[@]}"
+          else
+            notes=$(printf '## What changed\n\n%s' "$summary")
+            gh release create "$RELEASE_TAG" --verify-tag --title "RoundLatch $RELEASE_TAG" --generate-notes --notes "$notes" "${assets[@]}"
+          fi
       - name: Keep the newest public release
         shell: bash
         env:

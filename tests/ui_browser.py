@@ -571,6 +571,7 @@ def test_activity_shows_specific_problem_and_repairs_connection(ui):
     page.goto("/#logs")
     expect(page.locator("#diagnosisSummary")).to_have_text("1 issue needs attention.")
     expect(page.locator("#diagnosisList")).to_contain_text("Automatic highlights are not connected")
+    expect(page.locator("#diagnosisList .diagnosis-next")).to_have_text("What to do")
     expect(page.locator("#diagnosisList a")).to_have_attribute("href", "/setup?from=logs#connection")
     page.get_by_role("button", name="Repair connection").click()
     expect(page.locator("#diagnosisAction")).to_contain_text("Close CS2 completely")
@@ -665,6 +666,34 @@ def test_settings_sections_at_large_zoom(ui):
         check_width(page)
 
 
+@pytest.mark.parametrize("ui", [(390, 0), (1200, 0)], indirect=True)
+def test_settings_shell_preserves_compact_return_and_desktop_navigation(ui):
+    page, _ = ui
+    page.goto("/setup?from=matches")
+    expect(page.locator("#backToLibrary")).to_have_attribute("href", "/#matches")
+    if page.viewport_size["width"] < 900:
+        expect(page.locator("#setupShell .rail")).to_be_hidden()
+    else:
+        expect(page.locator("#setupShell .rail")).to_be_visible()
+        expect(page.locator('#setupShell .rail a[aria-current="page"]')).to_have_attribute("href", "/setup")
+        expect(page.locator("#setupShell .rail-foot")).to_contain_text("Version ")
+        assert "%FILM_ICON%" not in page.locator("#setupShell .rail").inner_text()
+        expect(page.locator("#settingsMainNav .ico")).to_have_count(6)
+        page.locator("#settingsRailToggle").click()
+        expect(page.locator("#setupShell")).to_have_attribute("data-rail", "compact")
+        page.reload()
+        expect(page.locator("#setupShell")).to_have_attribute("data-rail", "compact")
+        page.locator("#settingsRailToggle").click()
+        expect(page.locator("#setupShell")).to_have_attribute("data-rail", "expanded")
+        dialogs = []
+        page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+        page.locator("#rec_clip").fill("45")
+        page.locator('#settingsMainNav a[href="/#matches"]').click()
+        assert dialogs == ["Leave settings? Any unsaved changes will be lost."]
+        assert page.url.endswith("/setup?from=matches")
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(320, 0), (390, 0)], indirect=True)
 def test_settings_long_labels_and_paths_fit_compact_window(ui):
     page, _ = ui
@@ -751,6 +780,9 @@ def test_settings(ui):
             find("#enableReplayHotkey").uncheck()
     cfg.set("first_run", True)
     page.goto("/setup")
+    expect(find("#setupShell .rail")).to_be_hidden()
+    expect(find(".settings-section-picker")).to_be_hidden()
+    expect(find(".project-card")).to_be_hidden()
     expect(find("#setupProgress")).to_contain_text("Step 1 of 4")
     expect(find("#finishBtn")).to_be_hidden()
     expect(find("#setupNext")).to_be_hidden()
@@ -803,6 +835,7 @@ def test_empty_library(ui):
     page.goto("/")
     find = page.locator
     expect(find("#clipGrid .empty")).to_be_visible()
+    expect(find("#clipGrid .empty")).to_contain_text("test replay to check video and sound")
     for tab in ["matches", "favorites", "collections"]:
         find(f'[data-tab="{tab}"]').click()
         expect(find("#clipSearchBox")).to_be_hidden()

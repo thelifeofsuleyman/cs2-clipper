@@ -122,7 +122,11 @@ def create_app(cfg: Config, catalog: Catalog, engine: Engine) -> Flask:
 
     @app.get("/setup")
     def setup():
-        return render_page(SETUP_HTML)
+        first_run = bool(cfg.get("first_run"))
+        return render_page(SETUP_HTML.replace("%VER%", __version__)
+                           .replace("%FIRST_RUN%", "true" if first_run else "false")
+                           .replace("%SETUP_INTRO_HIDDEN%", "" if first_run else "hidden")
+                           .replace("%SETTINGS_INTRO_HIDDEN%", "hidden" if first_run else ""))
 
     # ───────── status / logs ─────────
     @app.get("/api/status")
