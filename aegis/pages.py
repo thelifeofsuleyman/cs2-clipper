@@ -213,10 +213,12 @@ dialog::backdrop{background:#000a}
 .match-group>summary span{color:var(--muted);font-size:13px}
 .match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
 .match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
-.match-round-nav{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.match-round-nav{grid-column:1/-1;position:sticky;top:8px;z-index:2;justify-self:start;display:flex;align-items:center;
+  gap:8px;flex-wrap:wrap;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);
+  background:var(--panel);box-shadow:0 4px 12px #0004;color:var(--muted);font-size:13px}
 .match-round-nav select{width:auto;max-width:100%}
 .match-round{min-width:0;container-type:inline-size}
-.match-round{scroll-margin-top:16px}
+.match-round{scroll-margin-top:72px}
 .match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
 .match-round h3 .round-count{font-size:12px;font-weight:500;color:var(--muted)}
 .match-round h3::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -232,7 +234,7 @@ dialog::backdrop{background:#000a}
 .match-round .badge.dur{left:auto;right:4px}
 .match-round .card-more[open]{flex-basis:100%}
 .match-round .card-more-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-@container (max-width:275px){
+@container (max-width:239px){
   .match-round .card{grid-template-columns:minmax(0,1fr)}
   .match-round .card .thumb{height:104px}
 }
@@ -249,11 +251,15 @@ dialog::backdrop{background:#000a}
 #deletedDialog[open]{max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
 .deleted-toolbar .dialog-actions{margin:0}
 #deletedList{list-style:none;margin:12px 0;padding:0;min-height:0;max-height:min(52vh,440px);overflow:auto}
-#deletedList li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+#deletedList li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;
+  margin-bottom:8px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
 #deletedList li p{min-width:0;overflow-wrap:anywhere;margin:0}
 #deletedList li .dialog-actions{flex:none;margin:0}
 #deletedList li .batch-picker{margin:0;flex:1;min-width:0}
 #deletedDialog[data-selecting=true] #deletedList li .dialog-actions{display:none}
+.deleted-empty{padding:24px 16px;text-align:center;border:1px dashed var(--line2);border-radius:var(--r);
+  background:var(--panel2);color:var(--muted)}
+.deleted-empty strong{display:block;margin-bottom:4px;color:var(--txt)}
 @media (max-width:520px){#deletedList li{align-items:flex-start;flex-direction:column}#deletedList li .dialog-actions{width:100%;justify-content:flex-start}}
 .batch-job{align-items:start}
 .batch-job ul{margin:6px 0 0;padding-left:18px}
@@ -274,6 +280,14 @@ dialog::backdrop{background:#000a}
 .diagnosis-list{display:grid;gap:10px;margin-top:14px}
 .diagnosis-item{padding:12px;border:1px solid var(--line);border-radius:var(--r);overflow-wrap:anywhere}
 .diagnosis-item strong{display:block}.diagnosis-item .settings-link{display:inline-block;margin-top:9px}
+.diagnosis-item p{line-height:1.5}.diagnosis-item .primary{margin:10px 0 0 12px}
+.diagnosis-next{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.diagnosis[data-state=ready]{border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.diagnosis[data-state=attention]{border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.diagnosis-kicker{display:block;margin-bottom:6px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.diagnosis[data-state=ready] .diagnosis-kicker{color:var(--ok)}
+.diagnosis[data-state=attention] .diagnosis-kicker{color:var(--warn)}
+.activity-log-note{margin:-4px 0 14px;color:var(--muted);font-size:13px}
 #diagnosisAction:empty{display:none}
 .kill-timeline{margin:10px 0 14px;color:var(--muted);font-size:13px}
 .kill-track{position:relative;margin:6px 12px 0;height:26px}
@@ -462,7 +476,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <div class=library-tools>
         <span class=library-count id=clipCount role=status hidden></span>
         <button class=ghost id=clearClipFilters type=button hidden>Clear filters</button>
-        <button class=ghost id=openDeleted>Recently deleted</button>
+        <button class=ghost id=openDeleted type=button aria-label="Open trash">Trash</button>
       </div>
       <div class=library-tools>
         <label class=search id=clipSearchBox hidden>%SEARCH_ICON%<input type=search id=clipSearch aria-label="Search clips" placeholder="Search clips"></label>
@@ -509,7 +523,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 
   <section data-panel=logs hidden>
     <section class=diagnosis aria-labelledby=diagnosisHeading>
-      <div class=diagnosis-head><div><h2 id=diagnosisHeading>Recording check</h2>
+      <div class=diagnosis-head><div><span class=diagnosis-kicker id=diagnosisKicker>Checking</span><h2 id=diagnosisHeading>Recording status</h2>
         <p id=diagnosisSummary role=status>Checking your setup…</p></div>
         <button class=ghost id=refreshDiagnosis type=button>Check again</button></div>
       <div class=diagnosis-list id=diagnosisList></div>
@@ -523,6 +537,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         <button class=ghost id=latestLog disabled>Jump to latest</button>
       </div>
     </div>
+    <p class=activity-log-note>Recent recording events and errors. Search here when a clip is missing.</p>
     <p id=logStatus class=library-count role=status hidden></p>
     <p id=logMatches class=library-count role=status hidden></p>
     <div class=logbox id=logBox role=region aria-label="Recorder log" tabindex=0>Loading…</div>
@@ -594,11 +609,12 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 </dialog>
 <dialog class=dialog id=deletedDialog aria-labelledby=deletedTitle>
   <h3 id=deletedTitle>Recently deleted</h3>
-  <p>Restore clips or permanently remove them to free space.</p>
+  <p>Restore clips you want to keep, or delete them permanently to free space.</p>
   <div class=deleted-toolbar><span id=deletedSummary role=status></span>
-    <div class=dialog-actions><button id=selectAllDeleted type=button>Select all</button>
+    <div class=dialog-actions id=deletedToolbarActions hidden><button id=selectAllDeleted type=button>Select all</button>
       <button class=ghost id=emptyDeleted type=button>Empty trash</button></div></div>
   <ul id=deletedList></ul>
+  <div class=deleted-empty id=deletedEmpty hidden><strong>Trash is empty</strong>Clips you remove from the library will appear here.</div>
   <div class=dialog-actions id=deletedBulk hidden><span id=deletedSelectedCount role=status></span>
     <button id=restoreSelected type=button>Restore selected</button>
     <button class=ghost id=deleteSelected type=button>Delete selected permanently</button></div>
@@ -1213,8 +1229,8 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
       favorites ? 'Open a clip’s More menu and choose Add to Favorites.' :
       'Play a match to start filling your library.';
     const action = scope.length ? '<button type=button data-clear-filters>Clear filters</button>' :
-      activePage !== 'clips' ? '<button type=button data-open-library>Open clip library</button>' :
-      '<a href="/setup#capture-test">Test recording</a>';
+      !library.length ? '<a href="/setup#capture-test">Test recording</a>' :
+      '<button type=button data-open-library>Open clip library</button>';
     g.innerHTML = '<div class=empty><span class=empty-symbol>' + ic(favorites ? 'star' : 'film') + '</span><strong>' + title +
       '</strong><div class=sub>' + detail + '</div>' + action + '</div>';
     const clear = g.querySelector('[data-clear-filters]');
@@ -1684,6 +1700,7 @@ const selectedDeleted = new Set();
 let deletedBusy = false;
 function renderDeletedSelection() {
   const count = selectedDeleted.size;
+  $('#deletedToolbarActions').hidden = !deletedClips.length;
   $('#deletedDialog').dataset.selecting = String(count > 0);
   $('#deletedBulk').hidden = !count;
   $('#deletedSelectedCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');
@@ -1733,6 +1750,7 @@ async function loadDeletedClips() {
     deletedClips = [];
     selectedDeleted.clear();
     $('#deletedList').replaceChildren();
+    $('#deletedEmpty').hidden = true;
     $('#deletedSummary').textContent = '';
     renderDeletedSelection();
     status.textContent = result.error || 'Could not load deleted clips.';
@@ -1745,6 +1763,7 @@ async function loadDeletedClips() {
   const currentIds = new Set(deletedClips.map(clip => clip.id));
   for (const id of selectedDeleted) if (!currentIds.has(id)) selectedDeleted.delete(id);
   const count = result.clips.length;
+  $('#deletedEmpty').hidden = count !== 0;
   const bytes = result.reclaimable_bytes;
   $('#deletedSummary').textContent = count
     ? count + (count === 1 ? ' deleted clip' : ' deleted clips') + (bytes ? ' · Can free ' + fileSize(bytes) : '')
@@ -1863,7 +1882,12 @@ function renderBatchSelection() {
 $('#clearBatch').onclick = () => {
   selectedForExport.clear();
   for (const checkbox of $$('#clipGrid [data-batch-select]:checked')) checkbox.checked = false;
-  renderBatchSelection();
+  for (const group of $$('#clipGrid .match-group')) {
+    const button = group.querySelector('[data-select-match]');
+    if (button) button.textContent = 'Select all clips in this match';
+  }
+  if (activePage === 'collections') renderClips();
+  else renderBatchSelection();
   const search = $('#clipSearch');
   const target = search.getClientRects().length ? search : $('.rail button[data-tab=' + activePage + ']');
   target?.focus({preventScroll:true});
@@ -2182,12 +2206,16 @@ let diagnosisRequestPending = false;
 let diagnosisCheckedAt = 0;
 function renderDiagnostics(report) {
     if (report.error || !Array.isArray(report.checks)) {
+      $('.diagnosis').dataset.state = 'unavailable';
+      $('#diagnosisKicker').textContent = 'Check unavailable';
       const previous = $('#diagnosisList').childElementCount ? ' Previous results remain below.' : '';
       $('#diagnosisSummary').textContent = (report.error || 'Could not check the recording setup.') + previous;
       return;
     }
     diagnosisCheckedAt = Date.now();
     const checks = report.checks;
+    $('.diagnosis').dataset.state = checks.length ? 'attention' : 'ready';
+    $('#diagnosisKicker').textContent = checks.length ? 'Needs attention' : 'Ready';
     if (!checks.some(check => check.code === 'connection_file' || check.code === 'game_updates')) {
       $('#diagnosisAction').textContent = '';
     }
@@ -2208,6 +2236,9 @@ function renderDiagnostics(report) {
     for (const check of checks) {
       const item = document.createElement('div');
       item.className = 'diagnosis-item';
+      const next = document.createElement('span');
+      next.className = 'diagnosis-next';
+      next.textContent = 'What to do';
       const title = document.createElement('strong');
       title.textContent = check.title;
       const detail = document.createElement('p');
@@ -2220,7 +2251,7 @@ function renderDiagnostics(report) {
       action.textContent = check.code === 'connection_file' && check.action === 'Repair connection'
         ? 'Connection settings' : check.action;
       action.addEventListener('click', rememberDashboardView);
-      item.append(title, detail, action);
+      item.append(title, detail, next, action);
       if (check.code === 'connection_file' && check.action === 'Repair connection') {
         const repair = document.createElement('button');
         repair.type = 'button';
@@ -2783,13 +2814,16 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 <title>RoundLatch · Settings</title><style>%CSS%
 .wizard{max-width:1010px;padding:clamp(12px,2.6vw,34px);padding-bottom:18px}
 .settings-search{margin-bottom:20px;max-width:620px}
+.settings-intro{max-width:65ch;margin:4px 0 24px;color:var(--muted);line-height:1.55}
 .settings-search input{width:100%}
 #settingResults{display:grid;gap:4px;margin-top:6px;max-height:min(260px,40vh);overflow:auto}
 #settingResults button{text-align:left;white-space:normal}
 #settingResults:empty{display:none}
 .step :is(input,select,summary,button){scroll-margin-block:110px}
 .settings-layout{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
-.settings-nav{position:sticky;top:83px;display:grid;gap:5px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain}
+.settings-nav{position:sticky;top:83px;display:grid;gap:5px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:var(--r2);background:var(--panel)}
+.settings-nav-label{margin:5px 9px 7px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.settings-section-picker label{display:block;margin-bottom:4px;color:var(--muted);font-size:12px;font-weight:600}
 .settings-section-picker{display:none}
 .setup-steps{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .setup-steps a{display:inline-flex;align-items:center;min-height:36px;font-weight:600;color:var(--txt)}
@@ -2799,9 +2833,9 @@ SETUP_HTML = r"""<!doctype html><html lang=en><head><meta charset=utf-8>
 .hint{color:var(--muted);margin:6px 0 16px}
 .step{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
   padding:clamp(12px,2.1vw,22px);min-width:0}
-.step h2{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}
+.step h2{margin:0 0 12px;font-size:22px;letter-spacing:-.02em}
 .row{display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(90px,1fr);
-  gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
 .row > *{min-width:0}
 .row label{font-weight:600;overflow-wrap:anywhere}.row small{display:block;color:var(--muted);font-weight:400;margin-top:2px;overflow-wrap:anywhere}
 #defaultClipsFolder{overflow-wrap:anywhere}
@@ -2850,13 +2884,14 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   <div class=brand>%BRAND_LOGO% <span>RoundLatch</span></div>
   <div class=settings-controls>
     <button class=ghost id=moreSetupSettings type=button aria-expanded=false aria-controls="settingsNav settingsSearch" hidden>More settings</button>
-    <div class=settings-section-picker><select id=settingsSection aria-label="Settings section"></select></div>
+    <div class=settings-section-picker><label for=settingsSection>Section</label><select id=settingsSection aria-label="Settings section"></select></div>
     <a class=settings-link id=backToLibrary href="/" hidden>Back to library</a>
   </div>
 </header>
 <main class=wizard>
   <header class=page-heading><h1 id=settingsTitle tabindex="-1">Settings</h1></header>
-  <p class=hint id=setupIntro hidden>Connect CS2, choose how to record, review automatic highlights, then check playback. Your choices can be changed later.</p>
+  <p class=settings-intro id=setupIntro hidden>Four short steps: connect CS2, choose your recording, review highlights, then check playback. You can change these choices later.</p>
+  <p class=settings-intro id=settingsIntro>Choose how RoundLatch captures, saves, and shares your clips. Changes are saved when you select Save settings.</p>
   <div class=settings-search id=settingsSearch role=search>
     <input type=search id=findSetting placeholder="Find a setting"
            aria-label="Find a setting" aria-controls=settingResults autocomplete=off>
@@ -2864,6 +2899,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
   </div>
   <div class=settings-layout>
   <nav class=settings-nav id=settingsNav aria-label="Settings sections">
+    <span class=settings-nav-label aria-hidden=true>Settings sections</span>
     <a class=rail-item href="#connection">Connect CS2</a>
     <a class=rail-item href="#recording">Recording</a>
     <a class=rail-item href="#highlights">Highlights</a>
@@ -3351,6 +3387,7 @@ async function loadExisting() {
   syncSetupNavigation();
   $('#settingsTitle').textContent = firstRun ? 'Set up RoundLatch' : 'RoundLatch settings';
   $('#setupIntro').hidden = !firstRun;
+  $('#settingsIntro').hidden = firstRun;
   $('#backToLibrary').hidden = firstRun;
   $('#reviewDeleted').hidden = firstRun;
   $('#finishBtn').textContent = firstRun ? 'Start RoundLatch' : 'Save settings';

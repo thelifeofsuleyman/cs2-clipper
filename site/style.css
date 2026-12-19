@@ -21,9 +21,12 @@ h3{font-size:1.07rem;margin-bottom:8px}
 .intro{font-size:1.17rem;max-width:40ch}
 .muted,section>p,.steps p,.feature-grid p,.performance-layout p,details p,figcaption{color:var(--muted)}
 .muted{margin:13px 0 0;font-size:.84rem}
-.trust-note{margin:16px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);font-size:.87rem}
+.trust-note{margin:18px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:.87rem}
 .trust-note p{margin:0;color:var(--muted)}
 .trust-note p+p{margin-top:8px}
+.trust-note details{margin-top:10px;padding:10px 0 0;border-top:1px solid var(--line);border-bottom:0}
+.trust-note summary{color:#f3f4f6;font-weight:650}
+.trust-note details p{margin-top:9px}
 .trust-warning{padding-left:11px;border-left:3px solid var(--accent);color:var(--text)!important}
 .trust-warning strong{color:var(--text)}
 .trust-points{display:flex;flex-wrap:wrap;gap:4px 16px}

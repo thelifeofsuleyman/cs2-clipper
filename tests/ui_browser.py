@@ -201,6 +201,9 @@ def test_collection_select_all_can_be_cleared(ui):
     expect(select).to_have_text("Select these results")
     select.click()
     expect(select).to_have_text("Clear these results")
+    page.locator("#clearBatch").click()
+    expect(select).to_have_text("Select these results")
+    expect(page.locator("#batchSelection")).to_be_hidden()
     check_width(page)
 
 
@@ -211,9 +214,14 @@ def test_dense_match_can_jump_to_round(ui):
     page.locator('[data-tab="matches"]').click()
     picker = page.locator('.match-round-nav select')
     expect(picker).to_be_visible()
+    page.evaluate("window.scrollTo(0, 700)")
+    assert picker.evaluate("el => el.closest('.match-round-nav').getBoundingClientRect().top") >= 0
+    assert picker.evaluate("el => el.closest('.match-round-nav').getBoundingClientRect().top") <= 24
     picker.select_option('8')
     target = page.locator('.match-round[data-round="8"]')
     expect(target).to_be_in_viewport()
+    assert target.evaluate("el => el.getBoundingClientRect().top") >= picker.evaluate(
+        "el => el.closest('.match-round-nav').getBoundingClientRect().bottom")
     expect(target.locator('h3')).to_be_focused()
     expect(target.locator('.card')).to_have_count(1)
     expect(picker).to_have_value("")
@@ -242,6 +250,30 @@ def test_collection_selection_preserves_clips_outside_view(ui):
 
 
 @pytest.mark.parametrize("ui", [(800, 4)], indirect=True)
+def test_clearing_batch_selection_updates_match_control(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    page.locator("#toggleClipSelection").click()
+    match_control = page.locator("[data-select-match]")
+    match_control.click()
+    expect(match_control).to_have_text("Clear this match")
+    page.locator("#clearBatch").click()
+    expect(match_control).to_have_text("Select all clips in this match")
+    page.locator("#toggleClipSelection").click()
+
+
+@pytest.mark.parametrize("ui", [(320, 4)], indirect=True)
+def test_match_cards_remain_compact_in_small_window(ui):
+    page, _ = ui
+    page.goto("/")
+    page.locator('[data-tab="matches"]').click()
+    card = page.locator(".match-round .card").first
+    assert card.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 2
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(800, 4)], indirect=True)
 def test_match_bulk_trash_and_deleted_actions(ui):
     page, _ = ui
     page.on("dialog", lambda dialog: dialog.accept())
@@ -262,6 +294,8 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     page.locator("#selectAllDeleted").click()
     page.locator("#restoreSelected").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
+    expect(page.locator("#deletedEmpty")).to_be_visible()
+    expect(page.locator("#deletedToolbarActions")).to_be_hidden()
     page.locator("#closeDeleted").click()
     expect(page.locator("#clipGrid .card")).to_have_count(4)
     page.locator("#clipGrid .card").first.locator("[data-batch-select]").check()
@@ -275,6 +309,7 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     page.locator("#emptyDeleted").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
     expect(page.locator("#deletedSummary")).to_have_text("No deleted clips.")
+    expect(page.locator("#deletedEmpty")).to_be_visible()
     check_width(page)
 
 
@@ -398,6 +433,8 @@ def test_deleted_selection_and_failed_refresh(ui):
     expect(page.locator("#deletedList li")).to_have_count(0)
     expect(page.locator("#deletedBulk")).to_be_hidden()
     expect(page.locator("#deletedStatus")).to_have_text("Drive unavailable")
+    expect(page.locator("#deletedEmpty")).to_be_hidden()
+    expect(page.locator("#deletedToolbarActions")).to_be_hidden()
     check_width(page)
 
 
@@ -771,8 +808,7 @@ def test_empty_library(ui):
         expect(find("#clipSearchBox")).to_be_hidden()
         expect(find("#libraryRefine")).to_be_hidden()
         check_width(page)
-        find("[data-open-library]").click()
-        expect(find("#pageTitle")).to_have_text("Clip library")
+        expect(find("#clipGrid .empty a")).to_have_attribute("href", "/setup#capture-test")
 
 
 @pytest.mark.parametrize("ui", [(560, 1)], indirect=True)

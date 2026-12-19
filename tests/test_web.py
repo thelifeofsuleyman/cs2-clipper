@@ -119,9 +119,10 @@ def test_install_site_matches_first_run_connection_flow():
     assert "Replay controls appear when capture is ready." in html
     assert "library-preview.png" not in html
     assert 'class="trust-note"' in html
-    assert "Local clip library" in html and "Sharing is configurable" in html
+    assert "Clips stay on your PC" in html and "Sharing is optional" in html
+    assert "Before you install" in html
     assert "unknown-publisher warning" in html and "SHA-256 checksum" in html
-    assert "Windows build workflow" in html and "Releases and checksums" in html
+    assert "See how Windows builds are made" in html and "Check the release files" in html
     assert "Download installer" in html and "Portable ZIP" in html
     assert "Which download should I choose?" in html
     assert "https://github.com/thelifeofsuleyman/cs2-clipper/releases/latest/download/RoundLatch-Setup.exe" in html
