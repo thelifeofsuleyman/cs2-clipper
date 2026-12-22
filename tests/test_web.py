@@ -210,7 +210,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert 'data-select-match>Select all clips in this match</button>' in html
     assert "'\">Merge ' + count + ' clips into one round clip</button>'" in html
     assert "<summary aria-label=\"' + escape(accessibleLabel) + '\">" in html
-    assert "label ? ' · ' + escape(label) : ''" in html
+    assert 'class=match-map>' in html and 'class=match-total>' in html
     assert '<h3 id=collectionTitle>Organize clip</h3>' in html
     assert "Choose where this clip belongs, or add a new collection." in html
     assert "@media(max-width:720px)" in html and ".desktop[data-rail=expanded] .rail nav{display:flex;flex-wrap:wrap}" in html
