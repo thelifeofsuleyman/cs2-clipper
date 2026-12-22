@@ -291,6 +291,11 @@ dialog::backdrop{background:#000a}
 .diagnosis[data-state=ready] .diagnosis-kicker{color:var(--ok)}
 .diagnosis[data-state=attention] .diagnosis-kicker{color:var(--warn)}
 .activity-log-note{margin:-4px 0 14px;color:var(--muted);font-size:13px}
+.activity-details{margin:0 0 16px;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
+.activity-details>summary{cursor:pointer;padding:14px 0;font-weight:650}
+.activity-details>summary::marker{color:var(--accent)}
+.activity-details[open]>summary{border-bottom:1px solid var(--line)}
+.activity-details-body{padding-top:16px}
 #diagnosisAction:empty{display:none}
 .kill-timeline{margin:10px 0 14px;color:var(--muted);font-size:13px}
 .kill-track{position:relative;margin:6px 12px 0;height:26px}
@@ -382,6 +387,14 @@ button[aria-busy=true]{cursor:progress}
   .desktop[data-rail=compact] .rail-foot{gap:2px}
   .desktop[data-rail=compact] .rail-foot button{flex-basis:30px;width:30px;min-height:30px}
 }
+@media(max-width:720px){
+  .desktop[data-rail=compact] .rail{overflow:visible}
+  .desktop[data-rail=compact] .rail .brand{flex:0 0 auto;width:auto;min-width:0;gap:6px;padding:5px 8px}
+  .desktop[data-rail=compact] .rail .brand::after{content:'Menu';color:var(--txt);font-size:13px}
+  .desktop[data-rail=compact] .rail::after{content:attr(data-current-page);color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .desktop[data-rail=compact] .rail nav,.desktop[data-rail=compact] .rail-foot{display:none}
+  .desktop[data-rail=expanded] .rail nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 
 """
 
@@ -402,7 +415,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
 </style></head><body>
 <a class=skip-content href="#pageTitle">Skip to content</a>
 <div class=desktop id=desktop data-rail=expanded>
-<aside class=rail>
+<aside class=rail data-current-page="Clip library">
   <button class=brand id=railToggle type=button aria-expanded=true aria-controls=mainNav aria-label="Collapse navigation" title="Collapse navigation">
     %BRAND_LOGO% <span class=rail-label>RoundLatch</span>
     <svg class="ico rail-toggle-icon" viewBox="0 0 24 24" aria-hidden=true><path d="m14 6-6 6 6 6"/></svg>
@@ -532,6 +545,9 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <div class=diagnosis-list id=diagnosisList></div>
       <p id=diagnosisAction role=status></p>
     </section>
+    <details class=activity-details id=activityLogDetails>
+      <summary>Recorder log and support</summary>
+      <div class=activity-details-body>
     <div class=bar>
       <h2>Recorder log</h2>
       <div class=library-tools>
@@ -550,6 +566,8 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
       <a class=settings-link href="https://github.com/thelifeofsuleyman/cs2-clipper/issues/new?template=recording.yml" target=_blank rel=noopener>Report a recording issue</a>
     </div>
     <textarea class=diagnostic-copy id=diagnosticCopy aria-label="Recorder diagnostics" readonly hidden></textarea>
+      </div>
+    </details>
     <details class=app-health id=appHealth>
       <summary>How RoundLatch is doing <span class=health-releases>Latest release · <strong id=downloadCount>Not checked</strong></span></summary>
       <div class=library-tools>
@@ -770,6 +788,14 @@ function openTab(tab) {
     else button.removeAttribute('aria-current');
   }
   $('#pageTitle').textContent = dashboardTabs[tab];
+  $('#desktop').dataset.currentPage = dashboardTabs[tab];
+  $('.rail').dataset.currentPage = dashboardTabs[tab];
+  if (previous !== tab && matchMedia('(max-width: 720px)').matches && $('#desktop').dataset.rail === 'expanded') {
+    railPreference = 'compact';
+    try { localStorage.setItem('roundlatchRail', railPreference); } catch {}
+    updateRail();
+    railToggle.focus({preventScroll:true});
+  }
   for (const link of settingsLinks) {
     const url = new URL(link.href);
     if (tab === 'clips') url.searchParams.delete('from');
@@ -1703,7 +1729,7 @@ const selectedDeleted = new Set();
 let deletedBusy = false;
 function renderDeletedSelection() {
   const count = selectedDeleted.size;
-  $('#deletedToolbarActions').hidden = !deletedClips.length;
+  $('#deletedToolbarActions').hidden = deletedClips.length < 2;
   $('#deletedDialog').dataset.selecting = String(count > 0);
   $('#deletedBulk').hidden = !count;
   $('#deletedSelectedCount').textContent = count + (count === 1 ? ' clip selected' : ' clips selected');

@@ -52,6 +52,39 @@ def check_width(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
 
 
+def navigate_tab(page, tab):
+    button = page.locator(f'[data-tab="{tab}"]')
+    if not button.is_visible():
+        page.locator('#railToggle').click()
+    button.click()
+    return button
+
+
+def open_settings_from_nav(page):
+    link = page.locator('#mainNav a')
+    if not link.is_visible():
+        page.locator('#railToggle').click()
+    link.click()
+
+
+@pytest.mark.parametrize("ui", [(320, 2)], indirect=True)
+def test_compact_menu_preview(ui):
+    page, _ = ui
+    page.goto("/")
+    page.screenshot(path=".tmp-ui-validation/nav-320-closed.png")
+    expect(page.locator("#railToggle")).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#mainNav")).to_be_hidden()
+    page.locator("#railToggle").click()
+    page.screenshot(path=".tmp-ui-validation/nav-320-open.png")
+    expect(page.locator("#mainNav")).to_be_visible()
+    page.locator('[data-tab="matches"]').focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#pageTitle")).to_have_text("Matches")
+    expect(page.locator("#railToggle")).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#railToggle")).to_be_focused()
+    check_width(page)
+
+
 @pytest.mark.parametrize("ui", [(320, 48), (390, 48)], indirect=True)
 def test_library_long_titles_and_full_page_fit_compact_window(ui):
     page, _ = ui
@@ -73,7 +106,7 @@ def test_dashboard_tabs_at_zoom(ui, zoom):
     page.goto("/")
     page.evaluate("value => document.body.style.zoom = value", zoom)
     for tab in ("clips", "matches", "collections", "favorites", "logs"):
-        page.locator(f'[data-tab="{tab}"]').click()
+        navigate_tab(page, tab)
         check_width(page)
 
 
@@ -100,10 +133,12 @@ def test_short_window_tabs_and_settings(ui):
                        ("collections", "Collections"), ("favorites", "Favorites"),
                        ("logs", "Activity")):
         button = page.locator(f'[data-tab="{tab}"]')
-        button.click()
+        navigate_tab(page, tab)
         expect(button).to_have_attribute("aria-current", "page")
         expect(page.locator("#pageTitle")).to_have_text(title)
         check_width(page)
+    if not page.locator("#mainNav a").is_visible():
+        page.locator("#railToggle").click()
     page.locator("#mainNav a").click()
     for section in ("connection", "recording", "highlights", "storage", "sharing", "capture-test"):
         page.locator("#settingsSection").select_option(section)
@@ -131,6 +166,7 @@ def test_compact_window_navigation(ui):
     page, _ = ui
     page.goto("/#logs")
     expect(page.locator("#pageTitle")).to_have_text("Activity")
+    page.locator("#railToggle").click()
     assert page.evaluate("""() => {
       const rail = document.querySelector('.rail').getBoundingClientRect();
       const active = document.querySelector('[data-tab=logs]').getBoundingClientRect();
@@ -139,13 +175,13 @@ def test_compact_window_navigation(ui):
     for tab, title in [("matches", "Matches"), ("collections", "Collections"),
                        ("favorites", "Favorites"), ("logs", "Activity"),
                        ("clips", "Clip library")]:
-        page.locator(f'[data-tab="{tab}"]').click()
+        navigate_tab(page, tab)
         expect(page.locator("#pageTitle")).to_have_text(title)
         check_width(page)
     page.locator("#railToggle").click()
     expect(page.locator("#desktop")).to_have_attribute("data-rail", "expanded")
     check_width(page)
-    page.locator('#mainNav a').click()
+    open_settings_from_nav(page)
     for section in ("connection", "recording", "highlights", "storage", "sharing", "capture-test"):
         page.locator("#settingsSection").select_option(section)
         expect(page.locator(f"#{section}")).to_be_visible()
@@ -156,6 +192,7 @@ def test_compact_window_navigation(ui):
 def test_compact_navigation_keeps_settings_visible_with_larger_targets(ui):
     page, _ = ui
     page.goto("/")
+    page.locator("#railToggle").click()
     assert page.locator('[data-tab="clips"]').bounding_box()["width"] >= 36
     assert page.evaluate("""() => {
       const rail = document.querySelector('.rail').getBoundingClientRect();
@@ -171,14 +208,14 @@ def test_tab_filters_survive_navigation_and_settings(ui):
     page.goto("/")
     page.locator("#clipSearch").fill("round 4")
     expect(page.locator("#clipGrid .card")).to_have_count(1)
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     expect(page.locator("#clipGrid .card")).to_have_count(4)
     page.locator("#clipSearch").fill("round 2")
     expect(page.locator("#clipGrid .card")).to_have_count(1)
-    page.locator('[data-tab="clips"]').click()
+    navigate_tab(page, 'clips')
     expect(page.locator("#clipSearch")).to_have_value("round 4")
     expect(page.locator("#clipGrid .card")).to_have_count(1)
-    page.locator('#mainNav a').click()
+    open_settings_from_nav(page)
     page.locator("#backToLibrary").click()
     expect(page.locator("#clipSearch")).to_have_value("round 4")
     expect(page.locator("#clipGrid .card")).to_have_count(1)
@@ -189,7 +226,7 @@ def test_tab_filters_survive_navigation_and_settings(ui):
 def test_collection_select_all_can_be_cleared(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="collections"]').click()
+    navigate_tab(page, 'collections')
     select = page.locator("#selectCollection")
     select.click()
     expect(select).to_have_text("Clear this collection")
@@ -211,7 +248,7 @@ def test_collection_select_all_can_be_cleared(ui):
 def test_dense_match_can_jump_to_round(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     picker = page.locator('.match-round-nav select')
     expect(picker).to_be_visible()
     page.evaluate("window.scrollTo(0, 700)")
@@ -235,16 +272,16 @@ def test_dense_match_can_jump_to_round(ui):
 def test_collection_selection_preserves_clips_outside_view(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     page.locator("#toggleClipSelection").click()
     page.locator('#clipGrid .card[data-id="sample3"] [data-batch-select]').check()
-    page.locator('[data-tab="collections"]').click()
+    navigate_tab(page, 'collections')
     select = page.locator("#selectCollection")
     select.click()
     expect(page.locator("#batchCount")).to_contain_text("3 clips selected")
     select.click()
     expect(page.locator("#batchCount")).to_contain_text("1 clip selected")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     expect(page.locator('#clipGrid .card[data-id="sample3"] [data-batch-select]')).to_be_checked()
     check_width(page)
 
@@ -253,7 +290,7 @@ def test_collection_selection_preserves_clips_outside_view(ui):
 def test_clearing_batch_selection_updates_match_control(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     page.locator("#toggleClipSelection").click()
     match_control = page.locator("[data-select-match]")
     match_control.click()
@@ -267,7 +304,7 @@ def test_clearing_batch_selection_updates_match_control(ui):
 def test_match_cards_remain_compact_in_small_window(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     card = page.locator(".match-round .card").first
     assert card.evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 2
     check_width(page)
@@ -278,7 +315,7 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     page, _ = ui
     page.on("dialog", lambda dialog: dialog.accept())
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     page.locator("#toggleClipSelection").click()
     page.locator("[data-select-match]").click()
     expect(page.locator("#batchCount")).to_contain_text("4 clips selected")
@@ -291,6 +328,7 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     expect(page.locator("#clipGrid .card")).to_have_count(2)
     page.locator("#openDeleted").click()
     expect(page.locator("#deletedList li")).to_have_count(2)
+    expect(page.locator("#deletedToolbarActions")).to_be_visible()
     page.locator("#selectAllDeleted").click()
     page.locator("#restoreSelected").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
@@ -306,7 +344,7 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     page.locator("#deletedList input[type=checkbox]").first.check()
     page.locator("#deleteSelected").click()
     expect(page.locator("#deletedList li")).to_have_count(1)
-    page.locator("#emptyDeleted").click()
+    page.locator("#deletedList li").get_by_role("button", name="Delete permanently").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
     expect(page.locator("#deletedSummary")).to_have_text("No deleted clips.")
     expect(page.locator("#deletedEmpty")).to_be_visible()
@@ -317,7 +355,7 @@ def test_match_bulk_trash_and_deleted_actions(ui):
 def test_batch_trash_explains_favorite_protection(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     page.locator("#toggleClipSelection").click()
     page.locator("#clipGrid .card").nth(1).locator("[data-batch-select]").check()
     button = page.locator("#trashSelected")
@@ -330,7 +368,7 @@ def test_batch_trash_explains_favorite_protection(ui):
 def test_hiding_batch_checkboxes_keeps_selection(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="matches"]').click()
+    navigate_tab(page, 'matches')
     toggle = page.locator("#toggleClipSelection")
     toggle.click()
     page.locator("#clipGrid .card").first.locator("[data-batch-select]").check()
@@ -424,6 +462,7 @@ def test_deleted_selection_and_failed_refresh(ui):
     first.locator("[data-delete]").click()
     page.locator("#openDeleted").click()
     expect(page.locator("#deletedList li")).to_have_count(1)
+    expect(page.locator("#deletedToolbarActions")).to_be_hidden()
     page.locator("#deletedList input[type=checkbox]").check()
     expect(page.locator("#deletedBulk")).to_be_visible()
     expect(page.locator("#deletedList li .dialog-actions")).to_be_hidden()
@@ -496,7 +535,7 @@ def test_library(ui):
     expect(cards).to_have_count(4)
     for tab, count in [("matches", 4), ("collections", 2), ("favorites", 1), ("logs", 0)]:
         button = find(f'[data-tab="{tab}"]')
-        button.click()
+        navigate_tab(page, tab)
         expect(button).to_have_attribute("aria-current", "page")
         if count:
             expect(cards).to_have_count(count)
@@ -515,6 +554,8 @@ def test_library(ui):
             if page.viewport_size["width"] >= 1440:
                 assert rounds.nth(2).bounding_box()["y"] == rounds.first.bounding_box()["y"]
         if tab == "logs":
+            expect(find("#activityLogDetails")).not_to_have_attribute("open", "")
+            find("#activityLogDetails summary").click()
             expect(find("#logBox")).to_contain_text("Buffer ready")
             assert find("#logBox").bounding_box()["height"] < 200
         check_width(page)
@@ -530,7 +571,7 @@ def test_library(ui):
     expect(find("#logMatches")).to_be_hidden()
     find("#appHealth summary").click()
     check_width(page)
-    find("#mainNav a").click()
+    open_settings_from_nav(page)
     expect(find("#backToLibrary")).to_contain_text("Activity")
     find("#backToLibrary").click()
     expect(find("#pageTitle")).to_have_text("Activity")
@@ -616,6 +657,7 @@ def test_copy_diagnostics_refreshes_the_visible_check(ui):
     page.route("**/api/diagnostics", diagnostics)
     page.goto("/#logs")
     expect(page.locator("#diagnosisSummary")).to_have_text("1 issue needs attention.")
+    page.locator("#activityLogDetails summary").click()
     page.locator("#copyDiagnostics").click()
     expect(page.locator("#diagnosisSummary")).to_contain_text("All set")
     assert calls[0] == 2
@@ -636,6 +678,7 @@ def test_activity_long_repair_error_fits_compact_window(ui):
     check_width(page)
     page.route("**/api/logs", lambda route: route.fulfill(
         status=500, json={"error": "Log error " + "unbrokenpath" * 30}))
+    page.locator("#activityLogDetails summary").click()
     page.evaluate("loadLogs()")
     expect(page.locator("#logStatus")).to_contain_text("Log error")
     check_width(page)
@@ -739,7 +782,8 @@ def test_settings_refresh_error_offers_retry(ui):
 def test_activity_refresh_error_keeps_log_and_retries(ui):
     page, _ = ui
     page.goto("/")
-    page.locator('[data-tab="logs"]').click()
+    navigate_tab(page, 'logs')
+    page.locator("#activityLogDetails summary").click()
     expect(page.locator("#logBox")).to_contain_text("Buffer ready")
 
     def failed_log(route):
@@ -837,7 +881,7 @@ def test_empty_library(ui):
     expect(find("#clipGrid .empty")).to_be_visible()
     expect(find("#clipGrid .empty")).to_contain_text("test replay to check video and sound")
     for tab in ["matches", "favorites", "collections"]:
-        find(f'[data-tab="{tab}"]').click()
+        navigate_tab(page, tab)
         expect(find("#clipSearchBox")).to_be_hidden()
         expect(find("#libraryRefine")).to_be_hidden()
         check_width(page)
@@ -921,13 +965,13 @@ def test_favorites_and_collections_actions(ui):
     clip.locator(".card-more summary").click()
     clip.locator("[data-fav]").click()
     expect(clip.locator("[data-fav]")).to_have_text("Remove from Favorites")
-    page.locator('[data-tab="favorites"]').click()
+    navigate_tab(page, 'favorites')
     expect(page.locator("#clipGrid .card")).to_have_count(2)
     clip = page.locator('#clipGrid .card[data-id="sample0"]')
     clip.locator(".card-more summary").click()
     clip.locator("[data-fav]").click()
     expect(page.locator("#clipGrid .card")).to_have_count(1)
-    page.locator('[data-tab="clips"]').click()
+    navigate_tab(page, 'clips')
     clip = page.locator('#clipGrid .card[data-id="sample0"]')
     clip.locator(".card-more summary").click()
     clip.locator("[data-collection]").click()
@@ -935,7 +979,7 @@ def test_favorites_and_collections_actions(ui):
     page.locator("#newCollection").fill("Review")
     page.locator("#saveCollection").click()
     expect(page.locator("#collectionDialog")).to_be_hidden()
-    page.locator('[data-tab="collections"]').click()
+    navigate_tab(page, 'collections')
     page.locator("#collectionFilter").select_option("Review")
     expect(page.locator("#clipGrid .card")).to_have_count(1)
     expect(page.locator('#clipGrid .card[data-id="sample0"]')).to_be_visible()
