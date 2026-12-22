@@ -610,7 +610,7 @@ def test_activity_shows_specific_problem_and_repairs_connection(ui):
     page.route("**/api/install-gsi", lambda route: route.fulfill(
         json={"ok": True, "restart_required": True}))
     page.goto("/#logs")
-    expect(page.locator("#diagnosisSummary")).to_have_text("1 issue needs attention.")
+    expect(page.locator("#diagnosisSummary")).to_have_text("Automatic highlights are not connected")
     expect(page.locator("#diagnosisList")).to_contain_text("Automatic highlights are not connected")
     expect(page.locator("#diagnosisList .diagnosis-next")).to_have_text("What to do")
     expect(page.locator("#diagnosisList a")).to_have_attribute("href", "/setup?from=logs#connection")
@@ -656,7 +656,7 @@ def test_copy_diagnostics_refreshes_the_visible_check(ui):
 
     page.route("**/api/diagnostics", diagnostics)
     page.goto("/#logs")
-    expect(page.locator("#diagnosisSummary")).to_have_text("1 issue needs attention.")
+    expect(page.locator("#diagnosisSummary")).to_have_text("CS2 is not sending game updates")
     page.locator("#activityLogDetails summary").click()
     page.locator("#copyDiagnostics").click()
     expect(page.locator("#diagnosisSummary")).to_contain_text("All set")

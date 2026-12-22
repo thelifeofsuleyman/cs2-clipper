@@ -211,9 +211,14 @@ dialog::backdrop{background:#000a}
   border-radius:var(--r2);background:var(--panel)}
 .match-group[data-clips="1"]{max-width:540px}
 .match-group[data-clips="2"]{max-width:900px}
-.match-group>summary{padding:14px;cursor:pointer;overflow-wrap:anywhere}
-.match-group>summary::marker{color:var(--muted)}
-.match-group>summary span{color:var(--muted);font-size:13px}
+.match-group>summary{padding:14px 16px;cursor:pointer;overflow-wrap:anywhere;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.match-group>summary::marker{content:''}
+.match-group>summary::before{content:'›';color:var(--muted);font-size:23px;line-height:16px;transform:rotate(0deg);transition:transform .15s}
+.match-group[open]>summary::before{transform:rotate(90deg)}
+.match-group>summary .match-map{font-size:16px;line-height:1.25}
+.match-group>summary .match-meta{color:var(--muted);font-size:12px;line-height:1.4}
+.match-group>summary .match-total{margin-left:auto;color:var(--txt);font-size:12px;font-weight:650;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 9px;white-space:nowrap}
+.match-group[open]>summary{border-bottom:1px solid var(--line);margin-bottom:12px}
 .match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
 .match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
 .match-round-nav{grid-column:1/-1;position:sticky;top:8px;z-index:2;justify-self:start;display:flex;align-items:center;
@@ -510,11 +515,17 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     </div>
     <div class=batch-actions id=batchSelection hidden>
       <span id=batchCount role=status></span>
-      <div class=library-tools><label for=batchLimit>Limit per clip</label>
-        <select id=batchLimit><option value=10>10 MB</option><option value=25 selected>25 MB</option></select>
+      <div class=library-tools>
         <button class=ghost id=clearBatch type=button>Clear selection</button>
-        <button class=ghost id=trashSelected type=button>Move to trash</button>
-        <button class=primary id=queueBatch>Queue exports</button></div>
+        <button class=primary id=trashSelected type=button>Move to trash</button>
+        <details class=library-refine id=batchExportOptions><summary>Export selected</summary>
+          <div class=library-refine-panel>
+            <label for=batchLimit>Limit per clip</label>
+            <select id=batchLimit><option value=10>10 MB</option><option value=25 selected>25 MB</option></select>
+            <button class=ghost id=queueBatch>Queue exports</button>
+          </div>
+        </details>
+      </div>
     </div>
     <div class=foot id=batchLoadError hidden>
       <span role=status id=batchLoadMessage></span>
@@ -1332,11 +1343,11 @@ function renderMatches(grid, clips, more, previous) {
       const count = clips.length + (clips.length === 1 ? ' clip' : ' clips');
       const roundCount = new Set(clips.map(clip => Number(clip.round)).filter(round => round > 0)).size;
       const rounds = roundCount ? roundCount + (roundCount === 1 ? ' round' : ' rounds') : '';
-      const label = [mode && mode[0].toUpperCase() + mode.slice(1), date, count, rounds].filter(Boolean).join(' · ');
+      const label = [mode && mode[0].toUpperCase() + mode.slice(1), date].filter(Boolean).join(' · ');
       const accessibleLabel = [map, mode, date, count, rounds].filter(Boolean).join(', ');
       return '<details class=match-group data-match="' + escape(id) + '" data-clips="' + clips.length + '"' +
-        ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary aria-label="' + escape(accessibleLabel) + '"><strong>' + escape(map) +
-        '</strong><span>' + (label ? ' · ' + escape(label) : '') + '</span></summary></details>';
+        ((previous.get(id) ?? index === 0) ? ' open' : '') + '><summary aria-label="' + escape(accessibleLabel) + '"><strong class=match-map>' + escape(map) +
+        '</strong><span class=match-meta>' + escape(label) + '</span><span class=match-total>' + escape(count + (rounds ? ' · ' + rounds : '')) + '</span></summary></details>';
   };
   function bindGroup(group) {
     const expand = () => {
@@ -2249,7 +2260,7 @@ function renderDiagnostics(report) {
       $('#diagnosisAction').textContent = '';
     }
     $('#diagnosisSummary').textContent = checks.length
-      ? checks.length + (checks.length === 1 ? ' issue needs attention.' : ' issues need attention.')
+      ? checks[0].title + (checks.length > 1 ? ` · ${checks.length - 1} more ${checks.length === 2 ? 'issue' : 'issues'}` : '')
       : report.capture?.state === 'starting' ? 'Starting the replay buffer…'
       : report.capture?.state === 'paused_window' ? 'Capture is paused until you return to CS2.'
       : report.cs2_running && report.game_updates_connected && report.automatic_highlights === false
