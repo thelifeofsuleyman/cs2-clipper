@@ -89,6 +89,9 @@ def test_compact_menu_preview(ui):
 def test_library_long_titles_and_full_page_fit_compact_window(ui):
     page, _ = ui
     page.goto("/")
+    expect(page.locator("#clipGrid .card")).to_have_count(12)
+    for _ in range(3):
+        page.locator("#moreClips").click()
     expect(page.locator("#clipGrid .card")).to_have_count(48)
     page.locator("#clipGrid .card .title").evaluate_all(
         "titles => titles.forEach(el => el.textContent = 'Long match title ' + 'unbrokenfilename'.repeat(12))"
@@ -265,6 +268,25 @@ def test_dense_match_can_jump_to_round(ui):
     page.evaluate("window.scrollTo(0, 0)")
     picker.select_option('8')
     expect(target).to_be_in_viewport()
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(390, 8)], indirect=True)
+def test_match_rounds_can_collapse_and_jump_reopens_target(ui):
+    page, _ = ui
+    page.goto("/")
+    navigate_tab(page, 'matches')
+    rounds = page.locator('.match-round')
+    expect(rounds).to_have_count(8)
+    page.locator('[data-toggle-rounds]').click()
+    expect(rounds.first).not_to_have_attribute('open', '')
+    expect(rounds.first.locator('.card')).to_be_hidden()
+    page.locator('.match-round-nav select').select_option('8')
+    expect(rounds.nth(7)).to_have_attribute('open', '')
+    expect(rounds.nth(7).locator('.card')).to_be_visible()
+    page.locator('[data-toggle-rounds]').click()
+    for round_panel in rounds.all():
+        expect(round_panel).to_have_attribute('open', '')
     check_width(page)
 
 
@@ -513,6 +535,8 @@ def test_library(ui):
     find("#openDeleted").click()
     expect(find("#deletedDialog")).to_be_visible()
     find("#closeDeleted").click()
+
+
     find("#clipSearch").fill("Retake")
     find("#libraryRefine summary").click()
     find("#clipFilter").select_option("multi")
@@ -637,6 +661,18 @@ def test_activity_reports_all_set_and_excluded_highlights(ui):
     expect(page.locator("#diagnosisSummary")).to_contain_text("All set for manual replays")
     expect(page.locator("#diagnosisSummary")).to_contain_text("Recording audio is off")
     expect(page.locator("#diagnosisList")).to_be_empty()
+    check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_waiting_for_game_is_not_labeled_ready(ui):
+    page, _ = ui
+    page.route("**/api/diagnostics", lambda route: route.fulfill(json={
+        "checks": [], "cs2_running": False, "game_updates_connected": False,
+        "capture": {"state": "ready", "audio_source": "desktop"}}))
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisKicker")).to_have_text("Waiting for CS2")
+    expect(page.locator("#diagnosisSummary")).to_contain_text("Launch CS2")
     check_width(page)
 
 
@@ -1002,3 +1038,14 @@ def test_share_progress_lasts_until_request_finishes(ui):
     pending[0].fulfill(json={"results": {"discord": "ok"}})
     expect(page.locator("#shareProgress")).to_be_hidden()
     expect(page.locator("#toast")).to_contain_text("discord")
+
+@pytest.mark.parametrize("ui", [(320, 24), (1440, 24)], indirect=True)
+def test_clip_library_shows_manageable_first_page(ui):
+    page, _ = ui
+    page.goto("/")
+    expect(page.locator("#clipGrid .card")).to_have_count(12)
+    expect(page.locator("#moreClips")).to_have_text("Show more clips (12 remaining)")
+    page.locator("#moreClips").click()
+    expect(page.locator("#clipGrid .card")).to_have_count(24)
+    expect(page.locator("#moreClips")).to_be_hidden()
+    check_width(page)

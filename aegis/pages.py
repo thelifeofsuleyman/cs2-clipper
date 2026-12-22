@@ -220,18 +220,23 @@ dialog::backdrop{background:#000a}
 .match-group>summary .match-total{margin-left:auto;color:var(--txt);font-size:12px;font-weight:650;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 9px;white-space:nowrap}
 .match-group[open]>summary{border-bottom:1px solid var(--line);margin-bottom:12px}
 .match-rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px;padding:0 12px 12px}
-.match-rounds>[data-select-match]{grid-column:1/-1;justify-self:start}
+.match-round-actions{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .match-round-nav{grid-column:1/-1;position:sticky;top:8px;z-index:2;justify-self:start;display:flex;align-items:center;
   gap:8px;flex-wrap:wrap;max-width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:var(--r);
   background:var(--panel);box-shadow:0 4px 12px #0004;color:var(--muted);font-size:13px}
 .match-round-nav select{width:auto;max-width:100%}
 .match-round{min-width:0;container-type:inline-size}
 .match-round{scroll-margin-top:72px}
-.match-round h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
+.match-round>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:7px}
+.match-round>summary::-webkit-details-marker{display:none}
+.match-round>summary::before{content:'›';color:var(--muted);font-size:19px;line-height:1;transition:transform .15s}
+.match-round[open]>summary::before{transform:rotate(90deg)}
+.match-round-content{padding-top:8px}
+.match-round h3{display:flex;flex:1;min-width:0;align-items:center;gap:10px;margin:0;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
 .match-round h3 .round-count{font-size:12px;font-weight:500;color:var(--muted)}
 .match-round h3::after{content:"";flex:1;height:1px;background:var(--line)}
-.match-round>[data-merge-round]{margin-bottom:8px;max-width:100%;white-space:normal}
-.match-round>.sub{display:block;margin-bottom:8px}
+.match-round-content>[data-merge-round]{margin-bottom:8px;max-width:100%;white-space:normal}
+.match-round-content>.sub{display:block;margin-bottom:8px}
 .match-round .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));gap:10px}
 .match-round .card{display:grid;grid-template-columns:104px minmax(0,1fr);min-width:0;background:#14171c}
 .match-round .card .thumb{aspect-ratio:auto;height:88px;align-self:start;text-align:center}
@@ -295,6 +300,7 @@ dialog::backdrop{background:#000a}
 .diagnosis-kicker{display:block;margin-bottom:6px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
 .diagnosis[data-state=ready] .diagnosis-kicker{color:var(--ok)}
 .diagnosis[data-state=attention] .diagnosis-kicker{color:var(--warn)}
+.diagnosis[data-state=waiting] .diagnosis-kicker{color:var(--muted)}
 .activity-log-note{margin:-4px 0 14px;color:var(--muted);font-size:13px}
 .activity-details{margin:0 0 16px;padding:0 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r2)}
 .activity-details>summary{cursor:pointer;padding:14px 0;font-weight:650}
@@ -708,6 +714,7 @@ let libraryRevision = '';
 let clipsById = new Map();
 let collectionNames, roundMergeSources;
 const cardPageSize = 48;
+const clipPageSize = 12;
 let visibleCards = cardPageSize;
 let lastView = '';
 const selectedForExport = new Set();
@@ -1167,7 +1174,7 @@ function clearClipFilters() {
 }
 $('#clearClipFilters').onclick = clearClipFilters;
 
-function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
+function renderClips({limit = activePage === 'matches' ? cardPageSize : clipPageSize, matches: expandedMatches} = {}) {
   clearTimeout(clipSearchTimer);
   if (!libraryRevision) return;
   const query = normalizeClipSearch($('#clipSearch').value);
@@ -1288,11 +1295,11 @@ function renderClips({limit = cardPageSize, matches: expandedMatches} = {}) {
   }
   g.innerHTML = clips.slice(0, visibleCards).map(clipCard).join('');
   more.onclick = () => {
-    const next = clips.slice(visibleCards, visibleCards + cardPageSize);
+    const next = clips.slice(visibleCards, visibleCards + clipPageSize);
     const start = g.children.length;
     g.insertAdjacentHTML('beforeend', next.map(clipCard).join(''));
     for (let i = start; i < g.children.length; i++) bindCard(g.children[i]);
-    visibleCards += cardPageSize;
+    visibleCards += clipPageSize;
     updateMore();
     g.children[start]?.querySelector('[data-play], .actions a')?.focus();
   };
@@ -1315,6 +1322,7 @@ function matchExpansion() {
   return new Map($$('#clipGrid .match-group').map(group => [group.dataset.match, group.open]));
 }
 
+const roundExpansion = new Map();
 function renderMatches(grid, clips, more, previous) {
   const groups = new Map();
   if (!roundMergeSources) {
@@ -1372,19 +1380,37 @@ function renderMatches(grid, clips, more, previous) {
           if (hidden > 0) merge += '<span class=sub> Includes ' + hidden +
             (hidden === 1 ? ' clip hidden by filters.' : ' clips hidden by filters.') + '</span>';
         }
-        return '<section class=match-round data-round="' + round + '"><h3 tabindex="-1">' +
+        const key = JSON.stringify([group.dataset.match, round]);
+        return '<details class=match-round data-round="' + round + '"' +
+          (roundExpansion.get(key) === false ? '' : ' open') + '><summary><h3 tabindex="-1">' +
           (round ? 'Round ' + round : 'Clips without a round') +
-          ' <span class=round-count>' + entries.length + (entries.length === 1 ? ' clip' : ' clips') + '</span></h3>' + merge +
-          '<div class=grid>' + entries.map(clipCard).join('') + '</div></section>';
+          ' <span class=round-count>' + entries.length + (entries.length === 1 ? ' clip' : ' clips') + '</span></h3></summary>' +
+          '<div class=match-round-content>' + merge + '<div class=grid>' + entries.map(clipCard).join('') + '</div></div></details>';
       });
       const jump = orderedRounds.length >= 6 ? '<label class=match-round-nav>Jump to round <select aria-label="Jump to round">' +
         '<option value="">Choose round</option>' + orderedRounds.map(([round]) => '<option value="' + round + '">' +
         (round ? 'Round ' + round : 'Clips without a round') + '</option>').join('') + '</select></label>' : '';
-      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><button class=ghost type=button data-select-match>Select all clips in this match</button>' + jump +
+      group.insertAdjacentHTML('beforeend', '<div class=match-rounds><div class=match-round-actions>' +
+        '<button class=ghost type=button data-select-match>Select all clips in this match</button>' +
+        '<button class=ghost type=button data-toggle-rounds>Collapse rounds</button></div>' + jump +
         sections.join('') + '</div>');
+      const roundPanels = [...group.querySelectorAll('.match-round')];
+      const toggleRounds = group.querySelector('[data-toggle-rounds]');
+      const syncRoundAction = () => { toggleRounds.textContent = roundPanels.every(panel => panel.open) ? 'Collapse rounds' : 'Expand rounds'; };
+      for (const panel of roundPanels) panel.addEventListener('toggle', () => {
+        roundExpansion.set(JSON.stringify([group.dataset.match, Number(panel.dataset.round)]), panel.open);
+        syncRoundAction();
+      });
+      toggleRounds.onclick = () => {
+        const expandAll = !roundPanels.every(panel => panel.open);
+        for (const panel of roundPanels) panel.open = expandAll;
+        syncRoundAction();
+      };
+      syncRoundAction();
       const jumpSelect = group.querySelector('.match-round-nav select');
       if (jumpSelect) jumpSelect.onchange = () => {
         const section = [...group.querySelectorAll('.match-round')].find(item => item.dataset.round === jumpSelect.value);
+        if (section) section.open = true;
         section?.scrollIntoView({block:'start', behavior:'auto'});
         section?.querySelector('h3')?.focus({preventScroll:true});
         jumpSelect.value = '';
@@ -2080,7 +2106,7 @@ function scheduleClipSearch(event) {
   clearTimeout(clipSearchTimer);
   if (activePage === 'collections') $('#selectCollection').disabled = true;
   if (event.isComposing) return;
-  if (!event.target.value || library.length <= cardPageSize) renderClips();
+  if (!event.target.value || library.length <= clipPageSize) renderClips();
   else clipSearchTimer = setTimeout(renderClips, 100);
 }
 $('#clipSearch').oninput = scheduleClipSearch;
@@ -2254,8 +2280,9 @@ function renderDiagnostics(report) {
     }
     diagnosisCheckedAt = Date.now();
     const checks = report.checks;
-    $('.diagnosis').dataset.state = checks.length ? 'attention' : 'ready';
-    $('#diagnosisKicker').textContent = checks.length ? 'Needs attention' : 'Ready';
+    const waitingForGame = !checks.length && !report.cs2_running;
+    $('.diagnosis').dataset.state = checks.length ? 'attention' : waitingForGame ? 'waiting' : 'ready';
+    $('#diagnosisKicker').textContent = checks.length ? 'Needs attention' : waitingForGame ? 'Waiting for CS2' : 'Ready';
     if (!checks.some(check => check.code === 'connection_file' || check.code === 'game_updates')) {
       $('#diagnosisAction').textContent = '';
     }
@@ -2816,7 +2843,7 @@ function syncDashboardLocation() {
         returned = {
           tab, filters,
           scroll:Number.isFinite(saved.scroll) ? Math.max(0, saved.scroll) : 0,
-          limit:Number.isSafeInteger(saved.limit) ? Math.max(cardPageSize, saved.limit) : cardPageSize,
+          limit:Number.isSafeInteger(saved.limit) ? Math.max(clipPageSize, saved.limit) : clipPageSize,
           logScroll:Number.isFinite(saved.logScroll) ? Math.max(0, saved.logScroll) : 0,
           logFollow:saved.logFollow === true,
           matches
