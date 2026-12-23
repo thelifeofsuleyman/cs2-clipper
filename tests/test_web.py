@@ -183,7 +183,7 @@ def test_dashboard_tabs_have_clip_and_activity_views(app_client):
     assert "chooser.value = names.includes(current) ? current : (names[0] || '')" in html
     assert "chooser.options.length ? 'No clips in this collection yet' : 'No collections yet'" in html
     assert "Add clips to this collection from your clip library." in html
-    assert "Edit collections to create your first collection." in html
+    assert 'data-create-collection>Create a collection</button>' in html
     assert "Select these results" in html and "Select this collection" in html
     assert "toggleClipSelection.textContent = show ? 'Hide checkboxes' : 'Select clips';" in html
     assert '<details class=library-refine id=libraryRefine hidden><summary>Filter &amp; sort</summary>' in html

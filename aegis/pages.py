@@ -1280,17 +1280,20 @@ function renderClips({limit = activePage === 'matches' ? cardPageSize : clipPage
     const detail = scope.length ? 'Clear the search and filters to see your clips.' :
       !library.length && (collections || favorites) ? 'Make a test replay first. You can organize clips once they appear in your library.' : collections ?
       (chooser.options.length ? 'Add clips to this collection from your clip library.' :
-        'Open a clip’s More menu and choose Edit collections to create your first collection.') : matches ?
+        'Start a collection with a clip from your library.') : matches ?
       'Automatic highlights from connected CS2 matches appear here by round. Start with a test replay if this is your first time.' :
       favorites ? 'Open a clip’s More menu and choose Add to Favorites.' :
       'Start CS2, then make a test replay to check video and sound. Eligible kills are saved automatically after a round.';
     const action = scope.length ? '<button type=button data-clear-filters>Clear filters</button>' :
+      collections && !chooser.options.length && library.length ? '<button type=button data-create-collection>Create a collection</button>' :
       !library.length ? '<a href="/setup#capture-test">Test recording</a>' :
       '<button type=button data-open-library>Open clip library</button>';
     g.innerHTML = '<div class=empty><span class=empty-symbol>' + ic(favorites ? 'star' : 'film') + '</span><strong>' + title +
       '</strong><div class=sub>' + detail + '</div>' + action + '</div>';
     const clear = g.querySelector('[data-clear-filters]');
     if (clear) clear.onclick = clearClipFilters;
+    const create = g.querySelector('[data-create-collection]');
+    if (create) create.onclick = () => openCollections(library[0].id);
     const open = g.querySelector('[data-open-library]');
     if (open) open.onclick = () => {
       openTab('clips');
@@ -1428,10 +1431,12 @@ function renderMatches(grid, clips, more, previous) {
       };
       for (const card of group.querySelectorAll('.card')) bindCard(card);
       const selectMatch = group.querySelector('[data-select-match]');
-      const matchIds = library.filter(clip => clip.match_id === group.dataset.match).map(clip => clip.id);
+      const searching = Boolean($('#clipSearch').value.trim());
+      const matchIds = (searching ? clips : library).filter(clip => clip.match_id === group.dataset.match).map(clip => clip.id);
       const updateMatchSelection = () => {
         selectMatch.textContent = matchIds.every(id => selectedForExport.has(id)) ?
-          'Clear this match' : 'Select all clips in this match';
+          (searching ? 'Clear matching clips' : 'Clear this match') :
+          (searching ? 'Select ' + matchIds.length + ' matching ' + (matchIds.length === 1 ? 'clip' : 'clips') : 'Select all clips in this match');
       };
       group.addEventListener('change', event => { if (event.target.matches('[data-batch-select]')) updateMatchSelection(); });
       updateMatchSelection();
@@ -1991,6 +1996,7 @@ $('#trashSelected').onclick = () => busy($('#trashSelected'), 'Moving…', async
     moved++;
   }
   if (moved) {
+    for (const id of selectedForExport) if (clipsById.get(id)?.favorite) selectedForExport.delete(id);
     lastDeleted = undefined;
     $('#undoDeleteBar').hidden = true;
     await loadClips(true);
@@ -2314,13 +2320,14 @@ function renderDiagnostics(report) {
     }
     $('#diagnosisSummary').textContent = checks.length
       ? checks[0].title + (checks.length > 1 ? ` · ${checks.length - 1} more ${checks.length === 2 ? 'issue' : 'issues'}` : '')
+      : waitingForGame ? 'Launch CS2 when you are ready to record.'
       : report.capture?.state === 'starting' ? 'Starting the replay buffer…'
       : report.capture?.state === 'paused_window' ? 'Capture is paused until you return to CS2.'
       : report.cs2_running && report.game_updates_connected && report.automatic_highlights === false
         ? 'All set for manual replays. Automatic highlights are off for this match or mode.'
       : report.cs2_running && report.game_updates_connected
         ? 'All set. CS2 is sending game updates.'
-        : 'Launch CS2 when you are ready to record.';
+        : 'Recording status is available. Check your setup if clips do not save.';
     if (!checks.length && report.capture?.audio_source === 'off') {
       $('#diagnosisSummary').textContent += ' Recording audio is off in Settings.';
     }

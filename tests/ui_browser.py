@@ -708,6 +708,17 @@ def test_activity_waiting_for_game_is_not_labeled_ready(ui):
 
 
 @pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_waiting_message_matches_label_while_buffer_starts(ui):
+    page, _ = ui
+    page.route("**/api/diagnostics", lambda route: route.fulfill(json={
+        "checks": [], "cs2_running": False, "game_updates_connected": False,
+        "capture": {"state": "starting", "audio_source": "desktop"}}))
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisKicker")).to_have_text("Waiting for CS2")
+    expect(page.locator("#diagnosisSummary")).to_contain_text("Launch CS2")
+
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
 def test_activity_recovers_without_leaving_tab(ui):
     page, _ = ui
     page.clock.install()
@@ -1153,5 +1164,34 @@ def test_bulk_trash_keeps_favorites_and_moves_other_selected_clips(ui):
     page.locator("#trashSelected").click()
     expect(page.locator("#clipGrid .card")).to_have_count(1)
     expect(page.locator("#clipGrid .card").first).to_contain_text("Retake 1")
+    expect(page.locator("#batchSelection")).to_be_hidden()
     page.locator("#openDeleted").click()
     expect(page.locator("#deletedList li")).to_have_count(3)
+
+@pytest.mark.parametrize("ui", [(320, 8)], indirect=True)
+def test_match_search_selects_only_visible_results(ui):
+    page, _ = ui
+    page.goto("/")
+    navigate_tab(page, 'matches')
+    page.locator('#clipSearch').fill('round 2')
+    page.locator('#toggleClipSelection').click()
+    select = page.locator('[data-select-match]')
+    expect(select).to_have_text('Select 1 matching clip')
+    select.click()
+    expect(page.locator('#batchCount')).to_contain_text('1 clip selected')
+    page.locator('#clipSearch').fill('')
+    expect(page.locator('#clipGrid [data-batch-select]:checked')).to_have_count(1)
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_first_collection_can_be_started_from_empty_collections(ui, app_client, data_dir):
+    from aegis.clips import Clip
+    page, _ = ui
+    _, _, catalog, _ = app_client
+    path = data_dir / 'first.mp4'
+    path.touch()
+    catalog.add(Clip(id='first', path=str(path), created=time.time(), title='First clip', collections=[]))
+    page.goto('/')
+    navigate_tab(page, 'collections')
+    page.locator('[data-create-collection]').click()
+    expect(page.locator('#collectionDialog')).to_be_visible()
+    expect(page.locator('#collectionClipTitle')).to_contain_text('First clip')
