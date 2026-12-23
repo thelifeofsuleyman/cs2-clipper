@@ -516,6 +516,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         </details>
         <select id=collectionFilter aria-label="Choose a collection" hidden></select>
         <button class=ghost id=toggleClipSelection type=button aria-pressed=false hidden>Select clips</button>
+        <button class=ghost id=selectClipResults type=button hidden>Select results</button>
         <button class=ghost id=selectCollection hidden>Select all</button>
       </div>
     </div>
@@ -561,6 +562,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         <button class=ghost id=refreshDiagnosis type=button>Check again</button></div>
       <div class=diagnosis-list id=diagnosisList></div>
       <p id=diagnosisAction role=status></p>
+      <button class=ghost id=showRecorderLog type=button hidden>View recorder log</button>
     </section>
     <details class=activity-details id=activityLogDetails>
       <summary>Recorder log and support</summary>
@@ -651,11 +653,11 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <div class=deleted-toolbar><span id=deletedSummary role=status></span>
     <div class=dialog-actions id=deletedToolbarActions hidden><button id=selectAllDeleted type=button>Select all</button>
       <button class=ghost id=emptyDeleted type=button>Empty trash</button></div></div>
-  <ul id=deletedList></ul>
-  <div class=deleted-empty id=deletedEmpty hidden><strong>Trash is empty</strong>Clips you remove from the library will appear here.</div>
   <div class=dialog-actions id=deletedBulk hidden><span id=deletedSelectedCount role=status></span>
     <button id=restoreSelected type=button>Restore selected</button>
     <button class=ghost id=deleteSelected type=button>Delete selected permanently</button></div>
+  <ul id=deletedList></ul>
+  <div class=deleted-empty id=deletedEmpty hidden><strong>Trash is empty</strong>Clips you remove from the library will appear here.</div>
   <p id=deletedStatus role=status aria-live=polite></p>
   <button id=retryDeleted hidden>Retry</button>
   <button id=closeDeleted>Close</button>
@@ -726,6 +728,7 @@ let playerTrigger, playerTriggerClip, playerClipId, playerClip, playerGeneration
 let shareClip, shareGeneration = 0, shareUrl, shareWindow, shareTargets = false, shareTargetNames = [];
 let collectionClip, initialCollections, collectionGeneration = 0;
 const exportsPage = () => activePage === 'matches' || activePage === 'collections';
+const selectionPage = () => activePage === 'clips' || exportsPage();
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 }[ch]));
@@ -1238,8 +1241,12 @@ function renderClips({limit = activePage === 'matches' ? cardPageSize : clipPage
     select.setAttribute('aria-label', select.textContent + ' clips');
     select.onclick = () => selectCollectionClips(clips);
   }
-  exportViewIds = new Set(exportsPage() ? clips.map(clip => clip.id) : []);
-  $('#toggleClipSelection').hidden = !exportsPage() || !clips.length;
+  exportViewIds = new Set(selectionPage() ? clips.map(clip => clip.id) : []);
+  $('#toggleClipSelection').hidden = !selectionPage() || !clips.length;
+  const selectResults = $('#selectClipResults');
+  selectResults.hidden = activePage !== 'clips' || !clips.length;
+  selectResults.textContent = clips.length && clips.every(clip => selectedForExport.has(clip.id)) ? 'Clear results' : 'Select results';
+  selectResults.onclick = () => selectCollectionClips(clips);
   renderBatchSelection();
   const sort = $('#clipSort').value;
   const view = JSON.stringify([activePage, query, filter, sort, chooser.value]);
@@ -1488,7 +1495,7 @@ function clipCard(c) {
       (c.missing ? '' : '<span class=sep></span>' + fileSize(c.size_bytes || 0)) +
       (!c.missing && c.has_audio === false ? '<span class=sep></span><span>No audio track</span>' : '') + '</div>' +
       (targets ? '<div class=targets>' + targets + '</div>' : '') +
-      (exportsPage() ? '<label class=batch-picker><input type=checkbox data-batch-select' +
+      (selectionPage() ? '<label class=batch-picker><input type=checkbox data-batch-select' +
         (selectedForExport.has(c.id) ? ' checked' : '') +
         ' aria-label="Select ' + title + '">Select clip</label>' : '') +
       '<div class=actions>' + (c.missing
@@ -1926,7 +1933,10 @@ toggleClipSelection.onclick = () => showExportSelection(toggleClipSelection.getA
 
 function renderBatchSelection() {
   const count = selectedForExport.size;
-  $('#batchSelection').hidden = !exportsPage() || count === 0;
+  if (activePage === 'clips') $('#selectClipResults').textContent = exportViewIds.size &&
+    [...exportViewIds].every(id => selectedForExport.has(id)) ? 'Clear results' : 'Select results';
+  $('#batchSelection').hidden = !selectionPage() || count === 0;
+  $('#batchExportOptions').hidden = !exportsPage();
   const exportable = [...selectedForExport].every(id => !clipsById.get(id)?.missing);
   const favoriteCount = [...selectedForExport].filter(id => clipsById.get(id)?.favorite).length;
   $('#trashSelected').disabled = favoriteCount > 0;
@@ -1938,7 +1948,7 @@ function renderBatchSelection() {
     !exportable ? 'Missing videos cannot be exported.' : '';
   const status = $('#batchCount');
   let outsideView = 0;
-  if (exportsPage()) {
+  if (selectionPage()) {
     for (const id of selectedForExport) if (!exportViewIds.has(id)) outsideView++;
   }
   const text = count + (count === 1 ? ' clip selected' : ' clips selected') +
@@ -2274,15 +2284,20 @@ function renderDiagnostics(report) {
     if (report.error || !Array.isArray(report.checks)) {
       $('.diagnosis').dataset.state = 'unavailable';
       $('#diagnosisKicker').textContent = 'Check unavailable';
-      const previous = $('#diagnosisList').childElementCount ? ' Previous results remain below.' : '';
-      $('#diagnosisSummary').textContent = (report.error || 'Could not check the recording setup.') + previous;
+      $('#diagnosisSummary').textContent = report.error || 'Could not check the recording setup.';
+      $('#diagnosisList').replaceChildren();
+      $('#diagnosisAction').textContent = '';
+      $('#showRecorderLog').hidden = false;
       return;
     }
     diagnosisCheckedAt = Date.now();
     const checks = report.checks;
+    $('#showRecorderLog').hidden = !checks.length;
+    const captureState = report.capture?.state;
     const waitingForGame = !checks.length && !report.cs2_running;
-    $('.diagnosis').dataset.state = checks.length ? 'attention' : waitingForGame ? 'waiting' : 'ready';
-    $('#diagnosisKicker').textContent = checks.length ? 'Needs attention' : waitingForGame ? 'Waiting for CS2' : 'Ready';
+    const pendingCapture = !checks.length && (captureState === 'starting' || captureState === 'paused_window');
+    $('.diagnosis').dataset.state = checks.length ? 'attention' : waitingForGame || pendingCapture ? 'waiting' : 'ready';
+    $('#diagnosisKicker').textContent = checks.length ? 'Needs attention' : waitingForGame ? 'Waiting for CS2' : captureState === 'starting' ? 'Starting' : captureState === 'paused_window' ? 'Paused' : 'Ready';
     if (!checks.some(check => check.code === 'connection_file' || check.code === 'game_updates')) {
       $('#diagnosisAction').textContent = '';
     }
@@ -2294,7 +2309,7 @@ function renderDiagnostics(report) {
         ? 'All set for manual replays. Automatic highlights are off for this match or mode.'
       : report.cs2_running && report.game_updates_connected
         ? 'All set. CS2 is sending game updates.'
-        : 'All set. Launch CS2 when you are ready to record.';
+        : 'Launch CS2 when you are ready to record.';
     if (!checks.length && report.capture?.audio_source === 'off') {
       $('#diagnosisSummary').textContent += ' Recording audio is off in Settings.';
     }
@@ -2353,6 +2368,12 @@ async function loadDiagnostics(force = false) {
   }
 }
 $('#refreshDiagnosis').onclick = () => loadDiagnostics(true);
+$('#showRecorderLog').onclick = () => {
+  const details = $('#activityLogDetails');
+  details.open = true;
+  details.scrollIntoView({block:'start',behavior:'smooth'});
+  details.querySelector('summary').focus({preventScroll:true});
+};
 const logBox = $('#logBox');
 const logStatus = $('#logStatus');
 const retryLogs = $('#retryLogs');
@@ -3030,7 +3051,7 @@ details{margin-top:12px;border-top:1px solid var(--line)}summary{cursor:pointer;
       <p class=statusline id=hotkeyStatus role=status></p></div>
     </div>
     <div id=builtinFields>
-    <div class=row><label for=rec_clip>Manual replay length<small>Seconds saved by Save replay.</small></label><input type=number id=rec_clip min=5 max=120 value=30></div>
+    <div class=row><label for=rec_clip>Manual replay length<small>Seconds saved by the Save replay button or your shortcut.</small></label><input type=number id=rec_clip min=5 max=120 value=30></div>
     <div class=row><label for=rec_window>Capture only the CS2 window<small>Pauses when you switch away.</small></label>
       <input type=checkbox id=rec_window></div>
     <div class=row><label for=audio_source>Recording audio<small id=audioSourceHelp></small></label>

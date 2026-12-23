@@ -352,6 +352,7 @@ def test_match_bulk_trash_and_deleted_actions(ui):
     expect(page.locator("#deletedList li")).to_have_count(2)
     expect(page.locator("#deletedToolbarActions")).to_be_visible()
     page.locator("#selectAllDeleted").click()
+    assert page.locator("#deletedBulk").evaluate("el => el.compareDocumentPosition(document.querySelector('#deletedList')) & Node.DOCUMENT_POSITION_FOLLOWING")
     page.locator("#restoreSelected").click()
     expect(page.locator("#deletedList li")).to_have_count(0)
     expect(page.locator("#deletedEmpty")).to_be_visible()
@@ -466,6 +467,7 @@ def test_collection_dialog_in_short_window(ui):
     page, _ = ui
     page.set_viewport_size({"width": 390, "height": 300})
     page.goto("/")
+    expect(page.locator('#clipGrid .card')).to_have_count(4)
     page.evaluate("openCollections('sample0')")
     dialog = page.locator("#collectionDialog")
     expect(dialog).to_be_visible()
@@ -636,6 +638,8 @@ def test_activity_shows_specific_problem_and_repairs_connection(ui):
     page.goto("/#logs")
     expect(page.locator("#diagnosisSummary")).to_have_text("Automatic highlights are not connected")
     expect(page.locator("#diagnosisList")).to_contain_text("Automatic highlights are not connected")
+    page.locator("#showRecorderLog").click()
+    expect(page.locator("#activityLogDetails")).to_have_attribute("open", "")
     expect(page.locator("#diagnosisList .diagnosis-next")).to_have_text("What to do")
     expect(page.locator("#diagnosisList a")).to_have_attribute("href", "/setup?from=logs#connection")
     page.get_by_role("button", name="Repair connection").click()
@@ -673,6 +677,18 @@ def test_activity_waiting_for_game_is_not_labeled_ready(ui):
     page.goto("/#logs")
     expect(page.locator("#diagnosisKicker")).to_have_text("Waiting for CS2")
     expect(page.locator("#diagnosisSummary")).to_contain_text("Launch CS2")
+    check_width(page)
+
+
+@pytest.mark.parametrize("capture_state,label", [("starting", "Starting"), ("paused_window", "Paused")])
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_capture_transition_is_not_labeled_ready(ui, capture_state, label):
+    page, _ = ui
+    page.route("**/api/diagnostics", lambda route: route.fulfill(json={
+        "checks": [], "cs2_running": True, "game_updates_connected": True,
+        "capture": {"state": capture_state, "audio_source": "desktop"}}))
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisKicker")).to_have_text(label)
     check_width(page)
 
 
@@ -1049,3 +1065,31 @@ def test_clip_library_shows_manageable_first_page(ui):
     expect(page.locator("#clipGrid .card")).to_have_count(24)
     expect(page.locator("#moreClips")).to_be_hidden()
     check_width(page)
+
+@pytest.mark.parametrize("ui", [(320, 4)], indirect=True)
+def test_clip_library_bulk_trash_uses_filtered_results_and_protects_favorites(ui):
+    page, _ = ui
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto("/")
+    page.locator("#clipSearch").fill("round 2")
+    page.locator("#selectClipResults").click()
+    expect(page.locator("#batchCount")).to_contain_text("1 clip selected")
+    expect(page.locator("#trashSelected")).to_be_disabled()
+    page.locator("#clearBatch").click()
+    page.locator("#clipSearch").fill("round 3")
+    page.locator("#selectClipResults").click()
+    expect(page.locator("#batchExportOptions")).to_be_hidden()
+    page.locator("#trashSelected").click()
+    page.locator("#openDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(1)
+
+@pytest.mark.parametrize("ui", [(320, 24)], indirect=True)
+def test_clip_library_select_results_includes_unloaded_cards(ui):
+    page, _ = ui
+    page.goto("/")
+    expect(page.locator("#clipGrid .card")).to_have_count(12)
+    page.locator("#selectClipResults").click()
+    expect(page.locator("#batchCount")).to_contain_text("24 clips selected")
+    expect(page.locator("#selectClipResults")).to_have_text("Clear results")
+    page.locator("#selectClipResults").click()
+    expect(page.locator("#batchSelection")).to_be_hidden()
