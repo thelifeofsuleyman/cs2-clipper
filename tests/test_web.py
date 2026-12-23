@@ -73,7 +73,7 @@ def test_settings_navigation_follows_a_clear_setup_order(app_client):
     assert "$('.settings-search').hidden = guided;" in html
     assert "if (options.some(option => option.value === currentSection)) settingsSection.value = currentSection;" in html
     assert "$('#moreSetupSettings').setAttribute('aria-expanded', String(advancedSetupVisible));" in html
-    assert "history.replaceState(null, '', '#connection');" in html
+    assert "history.replaceState(null, '', '#' + lastGuidedSetupSection);" in html
     assert "if (firstRun && ['storage', 'sharing'].includes(section) && !advancedSetupVisible)" in html
     assert "$('#enableReplayHotkey').checked = Boolean($('#replay_hotkey').value);" in html
     assert "hotkeys:{replay:$('#enableReplayHotkey').checked ? $('#replay_hotkey').value : ''}" in html

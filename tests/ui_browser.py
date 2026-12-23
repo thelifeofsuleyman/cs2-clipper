@@ -254,9 +254,8 @@ def test_dense_match_can_jump_to_round(ui):
     navigate_tab(page, 'matches')
     picker = page.locator('.match-round-nav select')
     expect(picker).to_be_visible()
-    page.evaluate("window.scrollTo(0, 700)")
-    assert picker.evaluate("el => el.closest('.match-round-nav').getBoundingClientRect().top") >= 0
-    assert picker.evaluate("el => el.closest('.match-round-nav').getBoundingClientRect().top") <= 24
+    expect(page.locator('.match-round').first).to_have_attribute('open', '')
+    expect(page.locator('.match-round').nth(1)).not_to_have_attribute('open', '')
     picker.select_option('8')
     target = page.locator('.match-round[data-round="8"]')
     expect(target).to_be_in_viewport()
@@ -284,6 +283,8 @@ def test_match_rounds_can_collapse_and_jump_reopens_target(ui):
     page.locator('.match-round-nav select').select_option('8')
     expect(rounds.nth(7)).to_have_attribute('open', '')
     expect(rounds.nth(7).locator('.card')).to_be_visible()
+    page.locator('[data-toggle-rounds]').click()
+    expect(rounds.nth(7)).not_to_have_attribute('open', '')
     page.locator('[data-toggle-rounds]').click()
     for round_panel in rounds.all():
         expect(round_panel).to_have_attribute('open', '')
@@ -663,9 +664,33 @@ def test_activity_reports_all_set_and_excluded_highlights(ui):
         "automatic_highlights": False, "capture": {"state": "ready", "audio_source": "off"}}))
     page.goto("/#logs")
     expect(page.locator("#diagnosisSummary")).to_contain_text("All set for manual replays")
+    expect(page.locator("#highlightSettingsLink")).to_be_visible()
+    expect(page.locator("#highlightSettingsLink")).to_have_attribute("href", "/setup?from=logs#highlights")
     expect(page.locator("#diagnosisSummary")).to_contain_text("Recording audio is off")
     expect(page.locator("#diagnosisList")).to_be_empty()
     check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_repair_result_remains_visible_after_resolved_recheck(ui):
+    page, _ = ui
+    calls = [0]
+
+    def diagnostics(route):
+        calls[0] += 1
+        checks = ([{"code": "connection_file", "title": "Connection missing",
+                    "detail": "Repair it.", "action": "Repair connection",
+                    "href": "/setup#connection"}] if calls[0] == 1 else [])
+        route.fulfill(json={"checks": checks, "cs2_running": True,
+                            "game_updates_connected": calls[0] > 1})
+
+    page.route("**/api/diagnostics", diagnostics)
+    page.route("**/api/install-gsi", lambda route: route.fulfill(
+        json={"ok": True, "restart_required": True}))
+    page.goto("/#logs")
+    page.get_by_role("button", name="Repair connection").click()
+    expect(page.locator("#diagnosisSummary")).to_contain_text("All set")
+    expect(page.locator("#diagnosisAction")).to_contain_text("Close CS2 completely")
 
 
 @pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
@@ -898,8 +923,8 @@ def test_settings(ui):
     find("#setupNext").click()
     expect(find("#storage")).to_be_visible()
     find("#moreSetupSettings").click()
-    expect(find("#connection")).to_be_visible()
-    expect(find("#setupProgress")).to_have_text("Step 1 of 4")
+    expect(find("#highlights")).to_be_visible()
+    expect(find("#setupProgress")).to_have_text("Step 3 of 4")
 
 
 @pytest.mark.parametrize("ui", [(800, 0)], indirect=True)

@@ -562,6 +562,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
         <button class=ghost id=refreshDiagnosis type=button>Check again</button></div>
       <div class=diagnosis-list id=diagnosisList></div>
       <p id=diagnosisAction role=status></p>
+      <a class=settings-link id=highlightSettingsLink href="/setup?from=logs#highlights" hidden>Review automatic highlight settings</a>
       <button class=ghost id=showRecorderLog type=button hidden>View recorder log</button>
     </section>
     <details class=activity-details id=activityLogDetails>
@@ -1374,7 +1375,7 @@ function renderMatches(grid, clips, more, previous) {
         rounds.get(round).push(clip);
       }
       const orderedRounds = [...rounds].sort((a, b) => (a[0] || Infinity) - (b[0] || Infinity));
-      const sections = orderedRounds.map(([round, entries]) => {
+      const sections = orderedRounds.map(([round, entries], roundIndex) => {
         const sources = mergeSources.get(JSON.stringify([group.dataset.match, round])) || [];
         const count = sources.length;
         let merge = '';
@@ -1389,7 +1390,9 @@ function renderMatches(grid, clips, more, previous) {
         }
         const key = JSON.stringify([group.dataset.match, round]);
         return '<details class=match-round data-round="' + round + '"' +
-          (roundExpansion.get(key) === false ? '' : ' open') + '><summary><h3 tabindex="-1">' +
+          ((roundExpansion.has(key) ? roundExpansion.get(key) :
+            !(matchMedia('(max-width: 720px)').matches && orderedRounds.length >= 6 && roundIndex > 0))
+          ? ' open' : '') + '><summary><h3 tabindex="-1">' +
           (round ? 'Round ' + round : 'Clips without a round') +
           ' <span class=round-count>' + entries.length + (entries.length === 1 ? ' clip' : ' clips') + '</span></h3></summary>' +
           '<div class=match-round-content>' + merge + '<div class=grid>' + entries.map(clipCard).join('') + '</div></div></details>';
@@ -1403,13 +1406,13 @@ function renderMatches(grid, clips, more, previous) {
         sections.join('') + '</div>');
       const roundPanels = [...group.querySelectorAll('.match-round')];
       const toggleRounds = group.querySelector('[data-toggle-rounds]');
-      const syncRoundAction = () => { toggleRounds.textContent = roundPanels.every(panel => panel.open) ? 'Collapse rounds' : 'Expand rounds'; };
+      const syncRoundAction = () => { toggleRounds.textContent = roundPanels.some(panel => panel.open) ? 'Collapse rounds' : 'Expand rounds'; };
       for (const panel of roundPanels) panel.addEventListener('toggle', () => {
         roundExpansion.set(JSON.stringify([group.dataset.match, Number(panel.dataset.round)]), panel.open);
         syncRoundAction();
       });
       toggleRounds.onclick = () => {
-        const expandAll = !roundPanels.every(panel => panel.open);
+        const expandAll = !roundPanels.some(panel => panel.open);
         for (const panel of roundPanels) panel.open = expandAll;
         syncRoundAction();
       };
@@ -2287,11 +2290,13 @@ function renderDiagnostics(report) {
       $('#diagnosisSummary').textContent = report.error || 'Could not check the recording setup.';
       $('#diagnosisList').replaceChildren();
       $('#diagnosisAction').textContent = '';
+      $('#highlightSettingsLink').hidden = true;
       $('#showRecorderLog').hidden = false;
       return;
     }
     diagnosisCheckedAt = Date.now();
     const checks = report.checks;
+    $('#highlightSettingsLink').hidden = !!checks.length || !report.cs2_running || !report.game_updates_connected || report.automatic_highlights !== false;
     $('#showRecorderLog').hidden = !checks.length;
     const captureState = report.capture?.state;
     const waitingForGame = !checks.length && !report.cs2_running;
@@ -2342,12 +2347,13 @@ function renderDiagnostics(report) {
         repair.onclick = async () => {
           repair.disabled = true;
           const result = await api('/api/install-gsi', jsonPost({cs2_cfg_dir:''}));
-          $('#diagnosisAction').textContent = result.ok
+          const outcome = result.ok
             ? (result.restart_required && report.cs2_running
               ? 'Connection file repaired. Close CS2 completely and launch it again.'
               : 'Connection file is ready. Check again after CS2 sends game updates.')
             : (result.error || 'Could not repair the CS2 connection. Open Connection settings.');
           await loadDiagnostics(true);
+          $('#diagnosisAction').textContent = outcome;
           repair.disabled = false;
         };
         item.append(repair);
@@ -2368,6 +2374,7 @@ async function loadDiagnostics(force = false) {
   }
 }
 $('#refreshDiagnosis').onclick = () => loadDiagnostics(true);
+$('#highlightSettingsLink').addEventListener('click', rememberDashboardView);
 $('#showRecorderLog').onclick = () => {
   const details = $('#activityLogDetails');
   details.open = true;
@@ -3364,6 +3371,7 @@ finder.closest('[role="search"]').addEventListener('keydown', event => {
 });
 const settingsSection = $('#settingsSection');
 let advancedSetupVisible = false;
+let lastGuidedSetupSection = 'connection';
 function syncSetupSteps() {
   $('#setupSteps').hidden = !firstRun;
   if (!firstRun) return;
@@ -3420,8 +3428,8 @@ $('#moreSetupSettings').onclick = () => {
   advancedSetupVisible = !advancedSetupVisible;
   syncSetupNavigation();
   if (!advancedSetupVisible && ['storage', 'sharing'].includes(activeSection)) {
-    history.replaceState(null, '', '#connection');
-    showSettingsSection('connection');
+    history.replaceState(null, '', '#' + lastGuidedSetupSection);
+    showSettingsSection(lastGuidedSetupSection);
   }
 };
 settingsSection.onchange = () => { location.hash = settingsSection.value; };
@@ -3429,6 +3437,7 @@ function showSettingsSection(section) {
   const reconnect = section === 'reconnect';
   if (reconnect) section = 'storage';
   if (!panels.some(panel => panel.id === section)) section = firstRun ? 'connection' : 'recording';
+  if (firstRun && !['storage', 'sharing'].includes(section)) lastGuidedSetupSection = section;
   if (firstRun && ['storage', 'sharing'].includes(section) && !advancedSetupVisible) {
     advancedSetupVisible = true;
     syncSetupNavigation();
