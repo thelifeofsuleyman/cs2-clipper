@@ -612,6 +612,10 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
     <button class=btn-icon id=modalClose aria-label="Close video"><svg class=ico viewBox="0 0 24 24" aria-hidden=true><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <video id=player controls playsinline aria-label="Clip playback"></video>
+  <div class=dialog-actions>
+    <button id=playerShare type=button>Share clip</button>
+    <button class=ghost id=playerOrganize type=button>Edit collections</button>
+  </div>
   <p class=player-error id=playerAudioNotice hidden>This clip has no audio track.
     <a class=settings-link href="/setup#recording">Recording settings</a>
   </p>
@@ -1282,7 +1286,7 @@ function renderClips({limit = activePage === 'matches' ? cardPageSize : clipPage
       (chooser.options.length ? 'Add clips to this collection from your clip library.' :
         'Start a collection with a clip from your library.') : matches ?
       'Automatic highlights from connected CS2 matches appear here by round. Start with a test replay if this is your first time.' :
-      favorites ? 'Open a clip’s More menu and choose Add to Favorites.' :
+      favorites ? 'Open Clip library and choose Add to Favorites on a clip.' :
       'Start CS2, then make a test replay to check video and sound. Eligible kills are saved automatically after a round.';
     const action = scope.length ? '<button type=button data-clear-filters>Clear filters</button>' :
       collections && !chooser.options.length && library.length ? '<button type=button data-create-collection>Create a collection</button>' :
@@ -1509,11 +1513,12 @@ function clipCard(c) {
         ' aria-label="Select ' + title + '">Select clip</label>' : '') +
       '<div class=actions>' + (c.missing
         ? '<a href="' + reconnectClipsLink() + '">Reconnect clips</a>'
-        : '<button data-share aria-label="Share ' + title + '">Share</button>') + '<details class=card-more name=clip-actions><summary aria-label="More actions for ' +
-      title + '">More</summary><div class=card-more-actions>' +
+        : '<button data-share aria-label="Share ' + title + '">Share</button>') +
       '<button class="fav ' + (c.favorite ? 'on' : '') +
       '" data-fav>' + (c.favorite ? 'Remove from Favorites' : 'Add to Favorites') +
-      '</button><button data-rename>Rename</button><button data-collection>Edit collections</button>' +
+      '</button><details class=card-more name=clip-actions><summary aria-label="More actions for ' +
+      title + '">More</summary><div class=card-more-actions>' +
+      '<button data-rename>Rename</button><button data-collection>Edit collections</button>' +
       '<button class=danger data-delete' + (c.favorite ? ' hidden' : '') +
       '>Move to trash</button></div></details></div></div></article>';
 }
@@ -1629,7 +1634,9 @@ function bindCard(card) {
   };
   const favorite = card.querySelector('[data-fav]');
   const remove = card.querySelector('[data-delete]');
-  favorite.onclick = () => busy(favorite, '', async () => {
+  favorite.onclick = () => {
+    const restoreFavoriteFocus = card.contains(document.activeElement);
+    return busy(favorite, '', async () => {
     const r = await api(clipApi(id), jsonPost({favorite: !clipsById.get(id)?.favorite}));
     if (r.error) { toast(r.error); return; }
     const clip = clipsById.get(id);
@@ -1638,17 +1645,17 @@ function bindCard(card) {
     favorite.textContent = r.favorite ? 'Remove from Favorites' : 'Add to Favorites';
     remove.hidden = r.favorite;
     if (activePage === 'favorites') {
-      const restoreFocus = card.contains(document.activeElement);
       const index = [...$('#clipGrid').children].indexOf(card);
       renderClips();
-      if (restoreFocus && index !== -1) {
+      if (restoreFavoriteFocus && index !== -1) {
         const grid = $('#clipGrid');
         const next = grid.children[Math.min(index, grid.children.length - 1)];
-        (next?.querySelector('.card-more summary') || grid.querySelector('.empty button'))?.focus();
+        (next?.querySelector('[data-fav]') || grid.querySelector('.empty button'))?.focus();
       }
       if (!r.favorite) toast('Removed from Favorites.');
     }
-  });
+    });
+  };
   const share = card.querySelector('[data-share]');
   if (share) share.onclick = () => openShare(id);
   remove.onclick = () => {
@@ -2614,6 +2621,14 @@ player.onerror = async () => {
   }
 };
 $('#playerRetry').onclick = () => playVideo(playerClipId, playerClip);
+function leavePlayerFor(action) {
+  const id = playerClipId;
+  player.pause();
+  playerDialog.close();
+  setTimeout(() => action(id), 0);
+}
+$('#playerShare').onclick = () => leavePlayerFor(id => openShare(id));
+$('#playerOrganize').onclick = () => leavePlayerFor(id => openCollections(id));
 $('#modalClose').onclick = () => playerDialog.close();
 playerDialog.onclose = () => {
   if (playerDialog.open) return;
