@@ -679,6 +679,7 @@ DASHBOARD_HTML = """<!doctype html><html lang=en><head><meta charset=utf-8>
   <div class=dialog-actions>
     <a class=settings-link id=downloadClip download>Download original</a>
     <button id=sendClip hidden>Send to destinations</button>
+    <a class=settings-link id=setupShareDestinations href="/setup#sharing" hidden>Set up sharing destinations</a>
   </div>
   <details class=share-copy id=shareCopyOptions>
     <summary id=shareCopySummary>Make a smaller copy</summary>
@@ -1942,10 +1943,11 @@ function renderBatchSelection() {
   $('#batchExportOptions').hidden = !exportsPage();
   const exportable = [...selectedForExport].every(id => !clipsById.get(id)?.missing);
   const favoriteCount = [...selectedForExport].filter(id => clipsById.get(id)?.favorite).length;
-  $('#trashSelected').disabled = favoriteCount > 0;
-  $('#trashSelected').textContent = favoriteCount ?
-    'Unstar ' + favoriteCount + (favoriteCount === 1 ? ' favorite' : ' favorites') + ' to trash' : 'Move to trash';
-  $('#trashSelected').title = favoriteCount ? 'Favorites are protected from deletion. Unstar them before moving this selection to trash.' : '';
+  $('#trashSelected').disabled = count === favoriteCount;
+  $('#trashSelected').textContent = favoriteCount && count > favoriteCount ?
+    'Trash ' + (count - favoriteCount) + ' other ' + (count - favoriteCount === 1 ? 'clip' : 'clips') :
+    favoriteCount ? 'Favorites stay protected' : 'Move to trash';
+  $('#trashSelected').title = favoriteCount ? 'Selected favorites stay in your library.' : '';
   $('#queueBatch').disabled = count > %MAX_EXPORT_CLIPS% || !exportable;
   $('#queueBatch').title = count > %MAX_EXPORT_CLIPS% ? 'Select up to %MAX_EXPORT_CLIPS% clips to export.' :
     !exportable ? 'Missing videos cannot be exported.' : '';
@@ -1973,10 +1975,13 @@ $('#clearBatch').onclick = () => {
 };
 
 $('#trashSelected').onclick = () => busy($('#trashSelected'), 'Moving…', async () => {
-  const ids = [...selectedForExport].filter(id => clipsById.has(id));
-  if (!ids.length || ids.some(id => clipsById.get(id)?.favorite)) return;
+  const ids = [...selectedForExport].filter(id => clipsById.has(id) && !clipsById.get(id)?.favorite);
+  if (!ids.length) return;
+  const protectedCount = selectedForExport.size - ids.length;
   if (!confirm('Move ' + ids.length + (ids.length === 1 ? ' selected clip' : ' selected clips') +
-      ' to Recently deleted? You can restore them later.')) return;
+      ' to Recently deleted? ' + (protectedCount ? protectedCount + ' favorite ' +
+      (protectedCount === 1 ? 'stays' : 'favorites stay') + ' in your library. ' : '') +
+      'You can restore moved clips later.')) return;
   let moved = 0;
   let error = '';
   for (const id of ids) {
@@ -2161,6 +2166,7 @@ function renderShareTargets() {
     ? 'Send to ' + destinationNames.join(', ')
     : 'Send to enabled destinations';
   $('#sendClip').hidden = Boolean(shareWindow) || !shareTargets;
+  $('#setupShareDestinations').hidden = Boolean(shareWindow) || shareTargets;
 }
 function estimatedSelectionBytes(clip, selection, duration) {
   return Math.round(clip.size_bytes * (selection.end - selection.start) / duration);
@@ -2896,7 +2902,7 @@ if (%AUTO_UPDATE%) checkUpdate();
 setInterval(() => { if (!document.hidden && !backgrounded) loadStatus(); }, 3000);
 setInterval(() => {
   if (document.hidden || backgrounded) return;
-  if (activePage === 'logs') loadLogs();
+  if (activePage === 'logs') { loadLogs(); loadDiagnostics(); }
   else {
     loadClips();
     if (exportsPage()) loadBatchJobs();

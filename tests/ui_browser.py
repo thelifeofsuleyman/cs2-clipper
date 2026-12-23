@@ -384,7 +384,7 @@ def test_batch_trash_explains_favorite_protection(ui):
     page.locator("#clipGrid .card").nth(1).locator("[data-batch-select]").check()
     button = page.locator("#trashSelected")
     expect(button).to_be_disabled()
-    expect(button).to_have_text("Unstar 1 favorite to trash")
+    expect(button).to_have_text("Favorites stay protected")
     check_width(page)
 
 
@@ -440,6 +440,8 @@ def test_share_dialog_in_short_window(ui):
     expect(dialog).to_be_visible()
     assert dialog.evaluate("el => el.getBoundingClientRect().height <= innerHeight - 20")
     expect(page.locator("#downloadClip")).to_be_visible()
+    expect(page.locator("#setupShareDestinations")).to_be_visible()
+    expect(page.locator("#setupShareDestinations")).to_have_attribute("href", "/setup#sharing")
     page.locator("#shareCopySummary").click()
     expect(page.locator("#prepareCopy")).to_be_visible()
     page.locator("#closeShare").click()
@@ -703,6 +705,28 @@ def test_activity_waiting_for_game_is_not_labeled_ready(ui):
     expect(page.locator("#diagnosisKicker")).to_have_text("Waiting for CS2")
     expect(page.locator("#diagnosisSummary")).to_contain_text("Launch CS2")
     check_width(page)
+
+
+@pytest.mark.parametrize("ui", [(320, 0)], indirect=True)
+def test_activity_recovers_without_leaving_tab(ui):
+    page, _ = ui
+    page.clock.install()
+    calls = [0]
+
+    def diagnostics(route):
+        calls[0] += 1
+        checks = ([{"code": "game_updates", "title": "CS2 updates stopped",
+                    "detail": "Restart CS2.", "action": "Connection settings",
+                    "href": "/setup#connection"}] if calls[0] == 1 else [])
+        route.fulfill(json={"checks": checks, "cs2_running": True,
+                            "game_updates_connected": calls[0] > 1})
+
+    page.route("**/api/diagnostics", diagnostics)
+    page.goto("/#logs")
+    expect(page.locator("#diagnosisKicker")).to_have_text("Needs attention")
+    page.clock.fast_forward(21000)
+    expect(page.locator("#diagnosisKicker")).to_have_text("Ready")
+    assert calls[0] >= 2
 
 
 @pytest.mark.parametrize("capture_state,label", [("starting", "Starting"), ("paused_window", "Paused")])
@@ -1118,3 +1142,16 @@ def test_clip_library_select_results_includes_unloaded_cards(ui):
     expect(page.locator("#selectClipResults")).to_have_text("Clear results")
     page.locator("#selectClipResults").click()
     expect(page.locator("#batchSelection")).to_be_hidden()
+
+@pytest.mark.parametrize("ui", [(320, 4)], indirect=True)
+def test_bulk_trash_keeps_favorites_and_moves_other_selected_clips(ui):
+    page, _ = ui
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto("/")
+    page.locator("#selectClipResults").click()
+    expect(page.locator("#trashSelected")).to_have_text("Trash 3 other clips")
+    page.locator("#trashSelected").click()
+    expect(page.locator("#clipGrid .card")).to_have_count(1)
+    expect(page.locator("#clipGrid .card").first).to_contain_text("Retake 1")
+    page.locator("#openDeleted").click()
+    expect(page.locator("#deletedList li")).to_have_count(3)
